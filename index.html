@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<title>Antigravity Control App</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>:root{
+  color-scheme:dark light;
+  --bg:#101010;--surface:#161616;--card:#1C1C1C;--elevated:#242424;
+  --border:#2A2A2A;--border-strong:#525252;
+  --fg:#EDEDED;--muted:#A3A3A3;--subtle:#737373;
+  --primary-bg:#EDEDED;--primary-fg:#101010;--primary-hover:#D4D4D4;
+  --ok:#22C55E;--warn:#F59E0B;--err:#EF4444;
+  --radius:10px;--radius-sm:7px;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+html[data-theme="dark"]{color-scheme:dark}
+html[data-theme="light"]{
+  color-scheme:light;
+  --bg:#F5F5F5;--surface:#FFFFFF;--card:#FAFAFA;--elevated:#EFEFEF;
+  --border:#DCDCDC;--border-strong:#8C8C8C;
+  --fg:#121212;--muted:#525252;--subtle:#737373;
+  --primary-bg:#141414;--primary-fg:#F5F5F5;--primary-hover:#2B2B2B;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media (forced-colors:active){
+  .card,.btn,.pill,.drawer,.seg button{border:1px solid ButtonText!important}
+  .tab[aria-selected="true"]::after{border-block-end-color:Highlight!important}
+}
+.shell{max-width:960px;margin:0 auto;min-height:100svh;display:flex;flex-direction:column}
+.topbar{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1px solid var(--border);padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand-title{font-weight:700;font-size:14px;letter-spacing:.03em;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:var(--card);border:1px solid var(--border);font-size:12px;color:var(--muted);white-space:nowrap;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.badge-main{color:var(--fg);border-color:var(--border-strong);font-weight:600}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--subtle);flex:0 0 auto}
+.dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
+.top-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.icon-btn{min-width:34px;min-height:34px;padding:0 9px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px}
+.icon-btn:hover{background:var(--elevated);border-color:var(--border-strong)}
+.tabs{position:sticky;top:55px;z-index:19;background:var(--bg);border-bottom:1px solid var(--border);padding:6px 14px 0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;scroll-snap-type:inline proximity}
+.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;flex:none;min-height:38px;padding:7px 12px 9px;border-radius:var(--radius-sm) var(--radius-sm) 0 0;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500;white-space:nowrap;scroll-snap-align:start}
+.tab:hover{color:var(--fg);background:var(--surface)}
+.tab[aria-selected="true"]{color:var(--fg)}
+.tab[aria-selected="true"]::after{content:"";position:absolute;inset:auto 8px 0 8px;border-block-end:2px solid var(--fg);border-radius:2px}
+.main{flex:1;padding:14px;display:flex;flex-direction:column;gap:12px}
+.panel[hidden]{display:none!important}
+.metrics{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.metric{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);padding-right:10px;border-right:1px solid var(--border)}
+.metric:last-child{border-right:none;padding-right:0}
+.metric b{color:var(--fg);font-variant-numeric:tabular-nums}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{min-height:32px;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);cursor:pointer;font-size:12px;display:inline-flex;align-items:center;gap:5px}
+.pill[aria-pressed="true"]{background:var(--primary-bg);color:var(--primary-fg);border-color:var(--primary-bg);font-weight:600}
+.search-wrap{position:relative;flex:1 1 200px;min-width:0;max-width:340px}
+.search-input{width:100%;min-height:34px;padding:6px 10px 6px 32px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--fg);font-size:13px}
+.search-input:focus{border-color:var(--border-strong);outline:none}
+.search-ico{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--subtle);pointer-events:none;display:flex}
+.list{display:flex;flex-direction:column;gap:6px}
+.row{width:100%;text-align:left;padding:10px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;transition:background .14s ease,border-color .14s ease}
+.row:hover{background:var(--card);border-color:var(--border-strong)}
+.row-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
+.row-top{display:flex;align-items:center;gap:7px;min-width:0}
+.row-title{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.row-proj{font-size:11.5px;padding:1px 7px;border-radius:4px;background:var(--elevated);border:1px solid var(--border);color:var(--muted);white-space:nowrap;flex:0 0 auto}
+.row-hint{font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-meta{font-size:11.5px;color:var(--subtle);white-space:nowrap;flex:0 0 auto;font-variant-numeric:tabular-nums}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:14px;display:flex;flex-direction:column;gap:12px}
+.card-title{font-size:14px;font-weight:600;margin:0;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:3px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm)}
+.seg button{min-height:30px;padding:4px 10px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-size:12.5px;font-weight:500}
+.seg button[aria-pressed="true"]{background:var(--card);color:var(--fg);border-color:var(--border-strong)}
+.field{display:flex;flex-direction:column;gap:6px}
+.label{font-size:12.5px;color:var(--muted);font-weight:500}
+.textarea,.select,.num-input{width:100%;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);color:var(--fg);padding:9px 11px;font-size:13.5px}
+.textarea{min-height:110px;resize:vertical;line-height:1.5}
+.textarea:focus,.select:focus,.num-input:focus{border-color:var(--border-strong);outline:none}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{min-height:36px;padding:7px 14px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--elevated);border-color:var(--border-strong)}
+.btn.primary{background:var(--primary-bg);color:var(--primary-fg);border-color:var(--primary-bg);font-weight:600}
+.btn.primary:hover{background:var(--primary-hover)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
+.proj-card{text-align:left;padding:11px 12px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface);cursor:pointer;display:flex;flex-direction:column;gap:4px}
+.proj-card:hover{background:var(--card);border-color:var(--border-strong)}
+.proj-name{font-weight:600;font-size:13px}
+.proj-sub{font-size:12px;color:var(--muted)}
+.setting-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--border)}
+.setting-row:last-child{border-bottom:none}
+.setting-info{min-width:0;flex:1 1 200px}
+.setting-name{font-size:13px;font-weight:500}
+.setting-desc{font-size:12px;color:var(--muted)}
+.setting-ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.switch{position:relative;width:42px;height:24px;border-radius:999px;border:1px solid var(--border-strong);background:var(--bg);cursor:pointer;padding:0}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .15s ease,background .15s ease}
+.switch[aria-checked="true"]{background:var(--primary-bg);border-color:var(--primary-bg)}
+.switch[aria-checked="true"]::after{transform:translateX(18px);background:var(--primary-fg)}
+.num-input{width:76px;padding:5px 8px;text-align:right;font-variant-numeric:tabular-nums}
+.range{accent-color:var(--fg);cursor:pointer}
+.pre{margin:0;padding:10px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);font-family:var(--mono);font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:42svh;overflow:auto;line-height:1.5}
+.drawer-dialog{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--fg);overflow:hidden}
+.drawer-dialog[open]{display:flex;justify-content:flex-end}
+.drawer-dialog:modal{overscroll-behavior:contain}
+.drawer-dialog::backdrop{background:rgba(0,0,0,.62);overflow:hidden;overscroll-behavior:contain}
+.drawer{width:min(520px,100vw);height:100svh;background:var(--surface);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
+.drawer-head{padding:12px 14px;border-bottom:1px solid var(--border);display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.drawer-body{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:12px;overscroll-behavior:contain}
+.drawer-foot{padding:12px 14px;border-top:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.banner{padding:9px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card);font-size:12.5px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);z-index:60;background:var(--elevated);color:var(--fg);border:1px solid var(--border-strong);border-radius:var(--radius-sm);padding:8px 14px;font-size:12.5px;display:none;max-width:92vw}
+.toast.show{display:block}
+.footer{padding:10px 14px 16px;font-size:11.5px;color:var(--subtle);display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--border)}
+.empty{padding:22px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:var(--radius)}
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div class="shell" id="app-shell">
+  <header class="topbar">
+    <div class="brand">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span class="brand-title">ANTIGRAVITY</span>
+      <span class="badge" id="machine-badge">Bridge</span>
+      <span class="badge" id="conn-badge"><span class="dot"></span>Загрузка</span>
+    </div>
+    <div class="top-actions">
+      <button type="button" class="icon-btn" id="btn-refresh" title="Обновить" aria-label="Обновить">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="btn-theme" title="Сменить тему" aria-label="Сменить тему">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Разделы">
+    <button type="button" class="tab" id="tab-tasks" role="tab" data-tab="tasks" aria-selected="true">Чаты</button>
+    <button type="button" class="tab" id="tab-compose" role="tab" data-tab="compose" aria-selected="false">Диспетчер</button>
+    <button type="button" class="tab" id="tab-projects" role="tab" data-tab="projects" aria-selected="false">Проекты</button>
+    <button type="button" class="tab" id="tab-settings" role="tab" data-tab="settings" aria-selected="false">Настройки</button>
+  </nav>
+
+  <main class="main">
+    <section id="panel-tasks" class="panel" role="tabpanel" aria-labelledby="tab-tasks">
+      <div class="metrics" id="metrics-strip"></div>
+      <div class="toolbar" style="margin-top:10px">
+        <div class="pills">
+          <button type="button" class="pill" data-filter="all" aria-pressed="true">Все</button>
+          <button type="button" class="pill" data-filter="running" aria-pressed="false">В работе</button>
+          <button type="button" class="pill" data-filter="waiting" aria-pressed="false">Ждут ответа</button>
+        </div>
+        <div class="search-wrap">
+          <span class="search-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+          <input type="search" class="search-input" id="search-input" placeholder="Поиск по чатам (Ctrl+K)" aria-label="Поиск по чатам">
+        </div>
+      </div>
+      <div class="list" id="tasks-list" style="margin-top:10px"></div>
+    </section>
+
+    <section id="panel-compose" class="panel" role="tabpanel" aria-labelledby="tab-compose" hidden>
+      <div class="card">
+        <h2 class="card-title">Отправить задачу в Antigravity</h2>
+        <div class="seg" role="group" aria-label="Режим отправки">
+          <button type="button" data-compose="triage" aria-pressed="true">Триаж (разбить по чатам)</button>
+          <button type="button" data-compose="new_task" aria-pressed="false">В проект</button>
+          <button type="button" data-compose="followup" aria-pressed="false">Дописать в чат</button>
+        </div>
+        <div class="field hidden" id="compose-proj-wrap">
+          <label class="label" for="compose-project">Проект</label>
+          <select class="select" id="compose-project"></select>
+        </div>
+        <div class="field hidden" id="compose-conv-wrap">
+          <label class="label" for="compose-conv">Существующий чат</label>
+          <select class="select" id="compose-conv"></select>
+        </div>
+        <div class="field">
+          <label class="label" for="compose-prompt">Текст запроса (в режиме триажа модель сама распределит задачи по чатам)</label>
+          <textarea class="textarea" id="compose-prompt" placeholder="Опиши задачу или вопрос — ответ придёт короткой сводкой в Telegram..."></textarea>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="pill" data-tpl="Собери краткий рабочий статус из почты и рабочих чатов">Шаблон: Рабочий статус</button>
+          <button type="button" class="pill" data-tpl="Улучши Telegram-бота: ">Шаблон: Улучшить бота</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn primary" id="compose-send">Отправить</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="panel-projects" class="panel" role="tabpanel" aria-labelledby="tab-projects" hidden>
+      <div class="card">
+        <h2 class="card-title">Быстрые действия</h2>
+        <div class="btn-row">
+          <button type="button" class="btn" data-quick-action="workstatus">Рабочий статус</button>
+          <button type="button" class="btn" data-quick-action="context">Контекст в TG</button>
+          <button type="button" class="btn" data-quick-action="clear_chat">Очистить чат TG</button>
+          <button type="button" class="btn" data-quick-action="reload">Перезапуск бота</button>
+        </div>
+      </div>
+      <div class="grid" id="projects-grid" style="margin-top:10px"></div>
+    </section>
+
+    <section id="panel-settings" class="panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
+      <div class="card">
+        <h2 class="card-title">
+          <span>Поведение моста</span>
+          <div class="btn-row">
+            <button type="button" class="btn" id="btn-copy-json">Копировать JSON</button>
+            <button type="button" class="btn primary" id="btn-apply-tg-settings">Применить</button>
+          </div>
+        </h2>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Быстрые пресеты</div><div class="setting-desc">Рекомендуется «Тихо» — только ответы на твои задачи и срочные блокеры</div></div>
+          <div class="seg" role="group" aria-label="Пресеты">
+            <button type="button" data-preset="passive">🔕 Тихо</button>
+            <button type="button" data-preset="focus">🎯 Итоги</button>
+            <button type="button" data-preset="night">🌙 Ночь</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Уведомления</div><div class="setting-desc">«Только важное» отключает обычные апдейты чатов</div></div>
+          <div class="seg" id="set-notify">
+            <button type="button" data-val="muted">Только важное</button>
+            <button type="button" data-val="done_only">Итоги</button>
+            <button type="button" data-val="all">Все</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Только когда нет за ПК</div><div class="setting-desc">Не слать десктоп-блокеры, пока ты активно работаешь за компьютером</div></div>
+          <button type="button" class="switch" id="sw-away" role="switch" aria-checked="true" aria-label="Только когда нет за ПК"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Порог отсутствия (мин)</div><div class="setting-desc">Через сколько минут простоя ПК считать, что тебя нет (двойной клик — 10)</div></div>
+          <div class="setting-ctrl">
+            <input type="range" class="range" id="rng-away" min="1" max="60" step="1" title="Двойной клик для сброса">
+            <input type="number" class="num-input" id="num-away" inputmode="decimal" min="1" max="120">
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Важные ошибки и блокеры</div><div class="setting-desc">Алерты при падениях, CAPTCHA или запросе входа</div></div>
+          <button type="button" class="switch" id="sw-errors" role="switch" aria-checked="true" aria-label="Важные ошибки"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Ночные пуши чатов (22:00–09:00)</div><div class="setting-desc">Выключено по умолчанию — не слать обычные чаты ночью</div></div>
+          <button type="button" class="switch" id="sw-overnight" role="switch" aria-checked="false" aria-label="Ночные пуши"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Дайджест</div><div class="setting-desc">По умолчанию «Кратко» (1–2 строки + кнопка Подробнее)</div></div>
+          <div class="seg" id="set-digest">
+            <button type="button" data-val="brief">Кратко</button>
+            <button type="button" data-val="balanced">Баланс</button>
+            <button type="button" data-val="detailed">Подробно</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Роутинг новых сообщений</div><div class="setting-desc">Триаж сам распределяет сложные запросы по чатам</div></div>
+          <div class="seg" id="set-routing">
+            <button type="button" data-val="triage">Триаж</button>
+            <button type="button" data-val="auto">Авто</button>
+            <button type="button" data-val="strict">Строгий</button>
+            <button type="button" data-val="new">Новый</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Модель по умолчанию</div><div class="setting-desc">Для новых чатов из Telegram</div></div>
+          <div class="seg" id="set-model">
+            <button type="button" data-val="pro">PRO</button>
+            <button type="button" data-val="flash">FLASH</button>
+            <button type="button" data-val="flash_lite">LITE</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Без звука (Silent)</div><div class="setting-desc">Отправлять уведомления без звука</div></div>
+          <button type="button" class="switch" id="sw-quiet" role="switch" aria-checked="false" aria-label="Без звука"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Авто-медиа (в запросах из TG)</div><div class="setting-desc">Отправлять итоговые кадры и видео</div></div>
+          <button type="button" class="switch" id="sw-media" role="switch" aria-checked="true" aria-label="Авто-медиа"></button>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Авточистка сообщений</div><div class="setting-desc">Лимит карточек бота в чате (0 = выкл, двойной клик — 16)</div></div>
+          <div class="setting-ctrl">
+            <input type="range" class="range" id="rng-prune" min="0" max="60" step="2" title="Двойной клик для сброса">
+            <input type="number" class="num-input" id="num-prune" inputmode="decimal" min="0" max="200">
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info"><div class="setting-name">Порог авто-продолжения</div><div class="setting-desc">Для режимов «Авто» и «Строгий» (двойной клик — 2.4)</div></div>
+          <div class="setting-ctrl">
+            <input type="range" class="range" id="rng-thresh" min="1.2" max="5.0" step="0.1" title="Двойной клик для сброса">
+            <input type="number" class="num-input" id="num-thresh" inputmode="decimal" step="0.1" min="1.2" max="5.0">
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span id="ver-footer">Antigravity Control App</span>
+    <span>Made by Nasaat</span>
+  </footer>
+</div>
+
+<dialog class="drawer-dialog" id="drawer-dialog" aria-labelledby="drawer-title">
+  <div class="drawer">
+    <div class="drawer-head">
+      <div style="min-width:0">
+        <div id="drawer-title" style="font-weight:600;font-size:14.5px;word-break:break-word">Чат</div>
+        <div id="drawer-meta" style="font-size:12px;color:var(--muted);margin-top:2px"></div>
+      </div>
+      <button type="button" class="icon-btn" id="drawer-close" aria-label="Закрыть" autofocus>✕</button>
+    </div>
+    <div class="drawer-body">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+        <div class="label">Последний ответ</div>
+        <div class="btn-row">
+          <button type="button" class="pill hidden" id="drawer-open-in-tg">📄 Полный в чат</button>
+          <button type="button" class="pill" id="drawer-copy">Копировать</button>
+        </div>
+      </div>
+      <pre class="pre" id="drawer-reply"></pre>
+      <div class="btn-row hidden" id="drawer-quick-confirm">
+        <button type="button" class="btn primary" data-drawer-confirm="yes">✅ Подтвердить</button>
+        <button type="button" class="btn" data-drawer-confirm="no">❌ Отмена</button>
+      </div>
+    </div>
+    <div class="drawer-foot">
+      <textarea class="textarea" id="drawer-followup" style="min-height:68px" placeholder="Дописать в этот чат..."></textarea>
+      <div class="btn-row" style="justify-content:flex-end">
+        <button type="button" class="btn primary" id="drawer-send">Отправить в чат</button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script id="agy-boot" type="application/json">{"allowInitDataApi": false, "version": "1.7.0"}</script>
+<script>(function(){
+  const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+  const bootEl = document.getElementById("agy-boot");
+  let boot = {};
+  try { boot = bootEl ? JSON.parse(bootEl.textContent || "{}") : {}; } catch(_){}
+  const ac = new AbortController();
+  const sig = { signal: ac.signal };
+
+  const sysDarkMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
+  const initialTheme = (tg && tg.colorScheme)
+    ? (tg.colorScheme === "light" ? "light" : "dark")
+    : (sysDarkMq && !sysDarkMq.matches ? "light" : "dark");
+
+  const state = {
+    mode: boot.localToken ? "live" : "snapshot",
+    localToken: boot.localToken || "",
+    initData: tg && tg.initData ? tg.initData : "",
+    version: boot.version || "1.7.0",
+    tab: "tasks",
+    filter: "all",
+    search: "",
+    composeMode: "triage",
+    composeProject: "developer",
+    composeConvId: "",
+    data: null,
+    selectedConv: null,
+    settingsDirty: false,
+    themeManual: false,
+    theme: initialTheme
+  };
+
+  function haptic(kind){
+    try {
+      if (!tg || !tg.HapticFeedback) return;
+      if (kind === "select" && typeof tg.HapticFeedback.selectionChanged === "function") tg.HapticFeedback.selectionChanged();
+      else if (typeof tg.HapticFeedback.impactOccurred === "function") tg.HapticFeedback.impactOccurred("light");
+    } catch(_){}
+  }
+
+  function applyTheme(t){
+    state.theme = t === "light" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", state.theme);
+    if (tg) {
+      try {
+        const bg = state.theme === "light" ? "#F5F5F5" : "#101010";
+        if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(bg);
+        if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(bg);
+      } catch(_){}
+    }
+  }
+
+  if (sysDarkMq && typeof sysDarkMq.addEventListener === "function") {
+    sysDarkMq.addEventListener("change", e => {
+      if (!state.themeManual && !(tg && tg.colorScheme)) applyTheme(e.matches ? "dark" : "light");
+    }, sig);
+  }
+
+  function b64UrlToBytes(str){
+    let s = str.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  async function decodeHashSnapshot(){
+    const h = window.location.hash || "";
+    if (!h) return null;
+    try {
+      if (h.startsWith("#j=")) {
+        const bytes = b64UrlToBytes(h.slice(3));
+        return JSON.parse(new TextDecoder().decode(bytes));
+      }
+      if (h.startsWith("#d=") && typeof DecompressionStream !== "undefined") {
+        const bytes = b64UrlToBytes(h.slice(3));
+        const ds = new DecompressionStream("deflate");
+        const stream = new Blob([bytes]).stream().pipeThrough(ds);
+        const buf = await new Response(stream).arrayBuffer();
+        return JSON.parse(new TextDecoder().decode(buf));
+      }
+    } catch(_){}
+    return null;
+  }
+
+  function showToast(msg){
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(showToast._tm);
+    showToast._tm = setTimeout(() => el.classList.remove("show"), 2800);
+  }
+
+  function canCallLiveApi(){
+    return Boolean(state.localToken || (state.initData && boot.allowInitDataApi));
+  }
+
+  async function apiFetch(path, opts){
+    const headers = Object.assign({"Content-Type": "application/json"}, (opts && opts.headers) || {});
+    if (state.localToken) headers["X-Bridge-Token"] = state.localToken;
+    if (state.initData) headers["X-Telegram-Init-Data"] = state.initData;
+    const resp = await fetch(path, Object.assign({ signal: ac.signal }, opts || {}, { headers }));
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
+    return data;
+  }
+
+  function sendViaTelegramOrApi(payload){
+    if (canCallLiveApi()) {
+      return apiFetch("/api/dispatch", { method: "POST", body: JSON.stringify(payload) });
+    }
+    if (tg && typeof tg.sendData === "function") {
+      const encoded = JSON.stringify(payload);
+      if (encoded.length > 3900) throw new Error("Запрос слишком длинный для Telegram (>3900 байт)");
+      tg.sendData(encoded);
+      return Promise.resolve({ ok: true, via: "sendData" });
+    }
+    return Promise.reject(new Error("Откройте панель через кнопку «✨ Панель App» на нижней клавиатуре бота"));
+  }
+
+  function statusDotClass(st){
+    if (st === "waiting") return "warn";
+    if (st === "running") return "ok";
+    return "";
+  }
+  function statusLabel(st){
+    if (st === "waiting") return "Ждёт ответа";
+    if (st === "running") return "В работе";
+    return "Готово";
+  }
+
+  function esc(s){
+    return String(s || "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+  }
+
+  function selectTab(tabName){
+    state.tab = tabName;
+    const activeBtn = document.querySelector('.tab[data-tab="' + tabName + '"]');
+    if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+      try { activeBtn.scrollIntoView({ block: "nearest", inline: "nearest" }); } catch(_){}
+    }
+    render();
+  }
+
+  function render(){
+    const d = state.data;
+    const machineEl = document.getElementById("machine-badge");
+    const connEl = document.getElementById("conn-badge");
+    if (d) {
+      machineEl.textContent = d.machine || "Antigravity";
+      connEl.innerHTML = '<span class="dot ' + (state.mode === "live" ? "ok" : "warn") + '"></span>' +
+        esc(state.mode === "live" ? (d.backend_mode || "Live") : "Снимок TG");
+      document.getElementById("ver-footer").textContent = "v" + (d.version || state.version) + " · " + (d.machine || "Bridge");
+    }
+
+    // Tabs visibility (aria-selected + hidden panels)
+    document.querySelectorAll(".tab").forEach(btn => {
+      const active = btn.dataset.tab === state.tab;
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    ["tasks","compose","projects","settings"].forEach(name => {
+      const panel = document.getElementById("panel-" + name);
+      if (panel) panel.hidden = state.tab !== name;
+    });
+
+    if (!d) return;
+
+    const convs = d.conversations || [];
+    const runN = convs.filter(c => c.status === "running").length;
+    const waitN = convs.filter(c => c.status === "waiting").length;
+    const st = d.settings || {};
+    const routingNames = {triage:"Триаж", auto:"Авто", strict:"Строгий", new:"Новый"};
+    const notifyNames = {muted:"Только важное", done_only:"Итоги", all:"Все"};
+    document.getElementById("metrics-strip").innerHTML =
+      '<div class="metric"><span class="dot ok"></span>В работе <b>' + runN + '</b></div>' +
+      '<div class="metric"><span class="dot warn"></span>Ждут <b>' + waitN + '</b></div>' +
+      '<div class="metric">Пуши <b>' + esc(notifyNames[st.notify_mode] || "Только важное") + '</b></div>' +
+      '<div class="metric">Роутинг <b>' + esc(routingNames[st.routing_mode] || st.routing_mode || "triage") + '</b></div>' +
+      '<div class="metric">Модель <b>' + esc((st.default_model || "pro").toUpperCase()) + '</b></div>';
+
+    document.querySelectorAll("[data-filter]").forEach(b => {
+      b.setAttribute("aria-pressed", b.dataset.filter === state.filter ? "true" : "false");
+    });
+
+    const q = state.search.trim().toLowerCase();
+    const filtered = convs.filter(c => {
+      if (state.filter === "running" && c.status !== "running") return false;
+      if (state.filter === "waiting" && c.status !== "waiting") return false;
+      if (!q) return true;
+      const hay = [c.title, c.project_label, c.hint, c.short_id].join(" ").toLowerCase();
+      return hay.includes(q);
+    });
+
+    const listEl = document.getElementById("tasks-list");
+    if (!filtered.length) {
+      listEl.innerHTML = '<div class="empty">Чаты по текущему фильтру не найдены.</div>';
+    } else {
+      listEl.innerHTML = filtered.map(c => {
+        const dotCls = statusDotClass(c.status);
+        const mainBadge = c.is_main ? '<span class="row-proj badge-main">★ MAIN</span>' : '';
+        return '<button type="button" class="row" data-conv="' + esc(c.id || c.short_id) + '">' +
+          '<div class="row-main">' +
+            '<div class="row-top">' +
+              '<span class="dot ' + dotCls + '" title="' + esc(statusLabel(c.status)) + '"></span>' +
+              '<span class="row-title">' + esc(c.title || c.short_id) + '</span>' +
+              mainBadge +
+              '<span class="row-proj">' + esc(c.project_label || "Общее") + '</span>' +
+            '</div>' +
+            (c.hint ? '<div class="row-hint">' + esc(c.hint) + '</div>' : '') +
+          '</div>' +
+          '<span class="row-meta">' + esc(c.elapsed || "") + '</span>' +
+        '</button>';
+      }).join("");
+    }
+
+    // Compose controls
+    document.querySelectorAll("[data-compose]").forEach(b => {
+      b.setAttribute("aria-pressed", b.dataset.compose === state.composeMode ? "true" : "false");
+    });
+    document.getElementById("compose-proj-wrap").classList.toggle("hidden", state.composeMode !== "new_task");
+    document.getElementById("compose-conv-wrap").classList.toggle("hidden", state.composeMode !== "followup");
+
+    const projSel = document.getElementById("compose-project");
+    const projects = d.projects || [];
+    if (projSel.options.length !== projects.length) {
+      projSel.innerHTML = projects.map(p => '<option value="' + esc(p.key) + '">' + esc(p.label) + '</option>').join("");
+    }
+    if (state.composeProject) projSel.value = state.composeProject;
+    const convSel = document.getElementById("compose-conv");
+    convSel.innerHTML = convs.map(c => '<option value="' + esc(c.id || c.short_id) + '">[' + esc(c.project_label) + '] ' + esc(c.title) + '</option>').join("");
+    if (state.composeConvId) convSel.value = state.composeConvId;
+
+    // Projects grid
+    const pGrid = document.getElementById("projects-grid");
+    pGrid.innerHTML = projects.map(p => {
+      const cnt = convs.filter(c => c.project_key === p.key).length;
+      return '<button type="button" class="proj-card" data-open-proj="' + esc(p.key) + '">' +
+        '<span class="proj-name">' + esc(p.label) + '</span>' +
+        '<span class="proj-sub">' + (cnt ? (cnt + ' недавн.') : 'Открыть задачу') + '</span>' +
+      '</button>';
+    }).join("");
+
+    renderSettings(st);
+  }
+
+  function renderSettings(st){
+    const routingSeg = document.getElementById("set-routing");
+    routingSeg.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.val === (st.routing_mode || "triage") ? "true" : "false"));
+    document.getElementById("set-notify").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.val === (st.notify_mode || "muted") ? "true" : "false"));
+    document.getElementById("set-digest").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.val === (st.digest_mode || "brief") ? "true" : "false"));
+    document.getElementById("set-model").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.val === (st.default_model || "pro") ? "true" : "false"));
+    document.querySelectorAll("[data-preset]").forEach(b => {
+      b.setAttribute("aria-pressed", b.dataset.preset === (st.preset || "") ? "true" : "false");
+    });
+    document.getElementById("sw-quiet").setAttribute("aria-checked", Boolean(st.quiet_mode) ? "true" : "false");
+    document.getElementById("sw-overnight").setAttribute("aria-checked", Boolean(st.overnight_delivery_enabled) ? "true" : "false");
+    document.getElementById("sw-errors").setAttribute("aria-checked", st.notify_important_errors !== false ? "true" : "false");
+    document.getElementById("sw-away").setAttribute("aria-checked", st.away_only_desktop_alerts !== false ? "true" : "false");
+    document.getElementById("sw-media").setAttribute("aria-checked", st.auto_send_generated_media !== false ? "true" : "false");
+
+    const awayVal = st.away_idle_minutes ?? 10;
+    document.getElementById("num-away").value = awayVal;
+    document.getElementById("rng-away").value = Math.min(60, Math.max(1, awayVal));
+    const pruneVal = st.auto_prune_max_messages ?? 16;
+    document.getElementById("num-prune").value = pruneVal;
+    document.getElementById("rng-prune").value = Math.min(60, Math.max(0, pruneVal));
+    const thrVal = st.auto_continue_threshold ?? 2.4;
+    document.getElementById("num-thresh").value = thrVal;
+    document.getElementById("rng-thresh").value = Math.min(5, Math.max(1.2, thrVal));
+
+    const applyBtn = document.getElementById("btn-apply-tg-settings");
+    applyBtn.textContent = state.settingsDirty && !canCallLiveApi() ? "Применить в TG •" : "Применить";
+  }
+
+  async function refreshState(silentErr){
+    if (canCallLiveApi()) {
+      try {
+        const res = await apiFetch("/api/state");
+        state.mode = "live";
+        state.data = res;
+        state.settingsDirty = false;
+        render();
+        return;
+      } catch(err){
+        if (!silentErr) showToast("Нет связи: " + err.message);
+      }
+    }
+    const snap = await decodeHashSnapshot();
+    if (snap) {
+      state.mode = "snapshot";
+      state.data = snap;
+      render();
+    } else if (!state.data) {
+      state.data = {
+        machine: "Antigravity",
+        version: state.version,
+        settings: {
+          routing_mode:"triage", notify_mode:"muted", digest_mode:"brief", default_model:"pro",
+          overnight_delivery_enabled:false, notify_important_errors:true,
+          away_only_desktop_alerts:true, away_idle_minutes:10, auto_prune_max_messages:16
+        },
+        projects: [
+          {key:"telegram",label:"Telegram-Messages"},{key:"developer",label:"Developer"},
+          {key:"creative",label:"Creative"},{key:"agents",label:"Agents"},
+          {key:"research",label:"Research"},{key:"general",label:"Общее"}
+        ],
+        conversations: []
+      };
+      render();
+    }
+  }
+
+  const drawerDialog = document.getElementById("drawer-dialog");
+  const drawerSheet = drawerDialog.querySelector(".drawer");
+
+  function syncTgBackButton(open){
+    try {
+      if (!tg || !tg.BackButton) return;
+      if (open) tg.BackButton.show();
+      else tg.BackButton.hide();
+    } catch(_){}
+  }
+
+  function setDrawerOpen(open){
+    if (open) {
+      if (!drawerDialog.open) {
+        if (typeof drawerDialog.showModal === "function") drawerDialog.showModal();
+        else drawerDialog.setAttribute("open", "");
+      }
+      syncTgBackButton(true);
+    } else {
+      if (drawerDialog.open) {
+        if (typeof drawerDialog.close === "function") drawerDialog.close();
+        else drawerDialog.removeAttribute("open");
+      }
+      state.selectedConv = null;
+      syncTgBackButton(false);
+    }
+  }
+
+  drawerDialog.addEventListener("close", () => {
+    state.selectedConv = null;
+    syncTgBackButton(false);
+  }, sig);
+  drawerDialog.addEventListener("click", e => {
+    if (!drawerSheet.contains(e.target)) setDrawerOpen(false);
+  }, sig);
+  if (tg && tg.BackButton && typeof tg.BackButton.onClick === "function") {
+    tg.BackButton.onClick(() => {
+      if (drawerDialog.open) setDrawerOpen(false);
+    });
+  }
+
+  async function openConversationDrawer(convId){
+    haptic("select");
+    const local = (state.data && state.data.conversations || []).find(c => c.id === convId || c.short_id === convId);
+    state.selectedConv = local || { id: convId, short_id: convId.slice(0,8), title: convId };
+    document.getElementById("drawer-title").textContent = state.selectedConv.title || convId;
+    document.getElementById("drawer-meta").textContent = (state.selectedConv.project_label || "Общее") + " · " + statusLabel(state.selectedConv.status);
+    document.getElementById("drawer-reply").textContent = state.selectedConv.hint || "Краткий снимок (нажми «В чат» для полного ответа).";
+    document.getElementById("drawer-followup").value = "";
+    document.getElementById("drawer-quick-confirm").classList.toggle("hidden", state.selectedConv.status !== "waiting");
+    document.getElementById("drawer-open-in-tg").classList.toggle("hidden", canCallLiveApi());
+    setDrawerOpen(true);
+
+    if (canCallLiveApi()) {
+      try {
+        const detail = await apiFetch("/api/conversation?id=" + encodeURIComponent(convId));
+        state.selectedConv = detail;
+        document.getElementById("drawer-title").textContent = detail.title || convId;
+        document.getElementById("drawer-meta").textContent = (detail.project_label || "Общее") + " · " + statusLabel(detail.status);
+        document.getElementById("drawer-reply").textContent = detail.last_reply || detail.hint || "Ответа пока нет.";
+        document.getElementById("drawer-quick-confirm").classList.toggle("hidden", detail.status !== "waiting");
+      } catch(err){
+        document.getElementById("drawer-reply").textContent = "Ошибка загрузки: " + err.message;
+      }
+    }
+  }
+
+  async function patchSettings(patch){
+    if (!state.data) return;
+    haptic("select");
+    Object.assign(state.data.settings, patch);
+    state.data.settings.preset = "custom";
+    state.settingsDirty = true;
+    renderSettings(state.data.settings);
+    if (canCallLiveApi()) {
+      try {
+        const res = await apiFetch("/api/settings", { method: "POST", body: JSON.stringify({ patch }) });
+        state.data.settings = res.settings || state.data.settings;
+        state.settingsDirty = false;
+        render();
+        showToast("Настройки сохранены");
+      } catch(err){
+        showToast("Ошибка: " + err.message);
+      }
+    } else {
+      showToast("Изменено — нажмите «Применить в TG»");
+    }
+  }
+
+  // Event listeners
+  document.querySelectorAll(".tab").forEach(btn => btn.addEventListener("click", () => {
+    haptic("select");
+    selectTab(btn.dataset.tab);
+  }, sig));
+  document.querySelectorAll("[data-filter]").forEach(btn => btn.addEventListener("click", () => {
+    haptic("select");
+    state.filter = btn.dataset.filter;
+    render();
+  }, sig));
+  document.getElementById("search-input").addEventListener("input", e => {
+    state.search = e.target.value;
+    render();
+  }, sig);
+  document.querySelectorAll("[data-compose]").forEach(btn => btn.addEventListener("click", () => {
+    haptic("select");
+    state.composeMode = btn.dataset.compose;
+    render();
+  }, sig));
+  document.getElementById("compose-project").addEventListener("change", e => {
+    state.composeProject = e.target.value;
+  }, sig);
+  document.getElementById("compose-conv").addEventListener("change", e => {
+    state.composeConvId = e.target.value;
+  }, sig);
+
+  document.getElementById("tasks-list").addEventListener("click", e => {
+    const row = e.target.closest("[data-conv]");
+    if (row) openConversationDrawer(row.dataset.conv);
+  }, sig);
+
+  document.getElementById("projects-grid").addEventListener("click", e => {
+    const card = e.target.closest("[data-open-proj]");
+    if (!card) return;
+    haptic("select");
+    state.composeMode = "new_task";
+    state.composeProject = card.dataset.openProj;
+    selectTab("compose");
+    document.getElementById("compose-prompt").focus();
+  }, sig);
+
+  document.getElementById("btn-theme").addEventListener("click", () => {
+    state.themeManual = true;
+    applyTheme(state.theme === "dark" ? "light" : "dark");
+  }, sig);
+  document.getElementById("btn-refresh").addEventListener("click", () => refreshState(false), sig);
+  document.getElementById("drawer-close").addEventListener("click", () => setDrawerOpen(false), sig);
+  document.getElementById("drawer-copy").addEventListener("click", async () => {
+    const txt = document.getElementById("drawer-reply").textContent || "";
+    if (!txt) return;
+    try { await navigator.clipboard.writeText(txt); showToast("Ответ скопирован"); } catch(_){ showToast("Буфер недоступен"); }
+  }, sig);
+  document.getElementById("drawer-open-in-tg").addEventListener("click", async () => {
+    if (!state.selectedConv) return;
+    haptic("impact");
+    try {
+      await sendViaTelegramOrApi({ action: "show_conv", conv_id: state.selectedConv.id || state.selectedConv.short_id });
+      showToast("Открываю полный ответ в чате");
+    } catch(err){
+      showToast("Ошибка: " + err.message);
+    }
+  }, sig);
+  document.querySelectorAll("[data-drawer-confirm]").forEach(btn => btn.addEventListener("click", async () => {
+    if (!state.selectedConv) return;
+    haptic("impact");
+    const prompt = btn.dataset.drawerConfirm === "yes" ? "Да, подтверждаю — продолжай." : "Отмена, пока не выполняй это действие.";
+    try {
+      await sendViaTelegramOrApi({ action: "followup", conv_id: state.selectedConv.id || state.selectedConv.short_id, prompt });
+      showToast("Отправлено");
+      setDrawerOpen(false);
+      if (canCallLiveApi()) await refreshState(true);
+    } catch(err){
+      showToast("Ошибка: " + err.message);
+    }
+  }, sig));
+
+  document.querySelectorAll("[data-tpl]").forEach(btn => btn.addEventListener("click", () => {
+    const el = document.getElementById("compose-prompt");
+    el.value = btn.dataset.tpl;
+    el.focus();
+  }, sig));
+
+  document.getElementById("compose-send").addEventListener("click", async () => {
+    const prompt = document.getElementById("compose-prompt").value.trim();
+    if (!prompt) { showToast("Введите текст задачи"); return; }
+    haptic("impact");
+    const btn = document.getElementById("compose-send");
+    btn.disabled = true;
+    try {
+      const payload = { action: state.composeMode, prompt };
+      if (state.composeMode === "new_task") payload.project = document.getElementById("compose-project").value;
+      if (state.composeMode === "followup") payload.conv_id = document.getElementById("compose-conv").value;
+      await sendViaTelegramOrApi(payload);
+      document.getElementById("compose-prompt").value = "";
+      showToast("Отправлено в Antigravity");
+      if (canCallLiveApi()) {
+        selectTab("tasks");
+        await refreshState(true);
+      }
+    } catch(err){
+      showToast("Ошибка: " + err.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }, sig);
+
+  document.getElementById("drawer-send").addEventListener("click", async () => {
+    const prompt = document.getElementById("drawer-followup").value.trim();
+    if (!prompt || !state.selectedConv) return;
+    haptic("impact");
+    try {
+      await sendViaTelegramOrApi({ action: "followup", conv_id: state.selectedConv.id || state.selectedConv.short_id, prompt });
+      document.getElementById("drawer-followup").value = "";
+      showToast("Дописано в чат");
+      setDrawerOpen(false);
+      if (canCallLiveApi()) await refreshState(true);
+    } catch(err){
+      showToast("Ошибка: " + err.message);
+    }
+  }, sig);
+
+  document.querySelectorAll("[data-quick-action]").forEach(btn => btn.addEventListener("click", async () => {
+    const act = btn.dataset.quickAction;
+    haptic("impact");
+    try {
+      if (canCallLiveApi()) {
+        await apiFetch("/api/action", { method: "POST", body: JSON.stringify({ action: act }) });
+      } else {
+        await sendViaTelegramOrApi({ action: act });
+      }
+      showToast("Выполнено: " + btn.textContent.trim());
+    } catch(err){
+      showToast("Ошибка: " + err.message);
+    }
+  }, sig));
+
+  // Presets & Settings handlers
+  document.querySelectorAll("[data-preset]").forEach(btn => btn.addEventListener("click", async () => {
+    const pkey = btn.dataset.preset;
+    haptic("impact");
+    try {
+      if (canCallLiveApi()) {
+        await apiFetch("/api/action", { method: "POST", body: JSON.stringify({ action: "set_preset", preset: pkey }) });
+        await refreshState(true);
+        showToast("Пресет применён");
+      } else {
+        await sendViaTelegramOrApi({ action: "set_preset", preset: pkey });
+        showToast("Пресет отправлен в Telegram");
+      }
+    } catch(err){
+      showToast("Ошибка: " + err.message);
+    }
+  }, sig));
+
+  [["set-routing","routing_mode"],["set-notify","notify_mode"],["set-digest","digest_mode"],["set-model","default_model"]].forEach(([id, key]) => {
+    document.getElementById(id).addEventListener("click", e => {
+      const b = e.target.closest("button[data-val]");
+      if (b) patchSettings({ [key]: b.dataset.val });
+    }, sig);
+  });
+  [["sw-quiet","quiet_mode"],["sw-overnight","overnight_delivery_enabled"],["sw-errors","notify_important_errors"],["sw-away","away_only_desktop_alerts"],["sw-media","auto_send_generated_media"]].forEach(([id, key]) => {
+    document.getElementById(id).addEventListener("click", e => {
+      const cur = e.currentTarget.getAttribute("aria-checked") === "true";
+      patchSettings({ [key]: !cur });
+    }, sig);
+  });
+
+  function bindRangePair(rngId, numId, key, defVal){
+    const rng = document.getElementById(rngId);
+    const num = document.getElementById(numId);
+    rng.addEventListener("input", () => { num.value = rng.value; }, sig);
+    rng.addEventListener("change", () => patchSettings({ [key]: Number(rng.value) }), sig);
+    rng.addEventListener("dblclick", () => { rng.value = defVal; num.value = defVal; patchSettings({ [key]: defVal }); }, sig);
+    num.addEventListener("wheel", e => { if (document.activeElement === num) e.preventDefault(); }, { passive: false, signal: ac.signal });
+    num.addEventListener("change", () => {
+      const v = Number(num.value);
+      if (Number.isFinite(v)) patchSettings({ [key]: v });
+    }, sig);
+  }
+  bindRangePair("rng-away", "num-away", "away_idle_minutes", 10);
+  bindRangePair("rng-prune", "num-prune", "auto_prune_max_messages", 16);
+  bindRangePair("rng-thresh", "num-thresh", "auto_continue_threshold", 2.4);
+
+  document.getElementById("btn-apply-tg-settings").addEventListener("click", async () => {
+    if (!state.data || !state.data.settings) return;
+    haptic("impact");
+    try {
+      await sendViaTelegramOrApi({ action: "apply_settings", patch: state.data.settings });
+      state.settingsDirty = false;
+      renderSettings(state.data.settings);
+      showToast("Настройки отправлены");
+    } catch(err){
+      showToast("Ошибка: " + err.message);
+    }
+  }, sig);
+
+  document.getElementById("btn-copy-json").addEventListener("click", async () => {
+    const snap = (state.data && state.data.settings) || {};
+    const txt = JSON.stringify({ product: "antigravity-telegram-bridge", schema_version: 1, ...snap }, null, 2);
+    try {
+      await navigator.clipboard.writeText(txt);
+      showToast("JSON настроек скопирован");
+    } catch(_){
+      showToast("Буфер недоступен");
+    }
+  }, sig);
+
+  // Layout-independent KeyboardEvent.code hotkeys (RU & EN)
+  document.addEventListener("keydown", e => {
+    if ((e.ctrlKey || e.metaKey) && e.code === "KeyK") {
+      e.preventDefault();
+      selectTab("tasks");
+      document.getElementById("search-input").focus();
+    }
+  }, sig);
+
+  let pollTimer = null;
+  if (canCallLiveApi()) {
+    pollTimer = setInterval(() => {
+      if (document.visibilityState === "visible" && !drawerDialog.open) refreshState(true);
+    }, 15000);
+  }
+  window.addEventListener("pagehide", () => {
+    if (pollTimer) clearInterval(pollTimer);
+    ac.abort();
+  });
+
+  if (tg) {
+    try { tg.ready(); if (typeof tg.expand === "function") tg.expand(); } catch(_){}
+  }
+  applyTheme(state.theme);
+  refreshState(false);
+})();</script>
+</body>
+</html>
