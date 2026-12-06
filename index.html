@@ -8,243 +8,443 @@
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>:root{
   color-scheme:dark light;
-  --bg:#0F0F0F;--surface:#151515;--card:#1C1C1C;--elevated:#242424;
-  --border:#262626;--border-strong:#464646;
-  --fg:#EDEDED;--muted:#9A9A9A;--subtle:#686868;
-  --primary-bg:#EDEDED;--primary-fg:#0F0F0F;--primary-hover:#D4D4D4;
+  --app-h:100dvh;
+  --bg:#0E0E0E;--surface:#161616;--card:#1D1D1D;--elevated:#262626;
+  --border:#262626;--border-strong:#3F3F3F;
+  --fg:#F0F0F0;--muted:#9A9A9A;--subtle:#6B6B6B;
+  --primary-bg:#F0F0F0;--primary-fg:#0E0E0E;--primary-hover:#D8D8D8;
   --ok:#22C55E;--warn:#F59E0B;--err:#EF4444;
-  --radius:14px;--radius-sm:9px;
-  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
-  --mono:"JetBrains Mono","Cascadia Mono",Consolas,ui-monospace,monospace;
+  --radius:16px;--radius-sm:11px;
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Inter,Roboto,Helvetica,Arial,sans-serif;
+  --mono:"JetBrains Mono","SF Mono",Consolas,ui-monospace,monospace;
+  --ease:cubic-bezier(.32,.72,0,1);
 }
 html[data-theme="dark"]{color-scheme:dark}
 html[data-theme="light"]{
   color-scheme:light;
-  --bg:#F5F5F5;--surface:#FFFFFF;--card:#EFEFEF;--elevated:#E6E6E6;
-  --border:#E0E0E0;--border-strong:#969696;
-  --fg:#121212;--muted:#555555;--subtle:#767676;
-  --primary-bg:#141414;--primary-fg:#F5F5F5;--primary-hover:#2B2B2B;
+  --bg:#F7F7F7;--surface:#FFFFFF;--card:#F0F0F0;--elevated:#E6E6E6;
+  --border:#E4E4E4;--border-strong:#B5B5B5;
+  --fg:#111111;--muted:#5C5C5C;--subtle:#808080;
+  --primary-bg:#141414;--primary-fg:#F7F7F7;--primary-hover:#2B2B2B;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;height:100%;background:var(--bg);color:var(--fg);font-family:var(--font);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased;overflow:hidden}
+html,body{
+  margin:0;padding:0;width:100%;height:100%;
+  background:var(--bg);color:var(--fg);font-family:var(--font);
+  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
+  overflow:hidden;overscroll-behavior:none;
+}
 button,input,textarea,select{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--fg);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
 @media (forced-colors:active){
-  .card,.btn,.pill,.drawer,.sheet,.seg button,.list-box,.composer-pill{border:1px solid ButtonText!important}
+  .card,.btn,.pill,.drawer,.sheet,.seg button,.composer-pill{border:1px solid ButtonText!important}
 }
 
-/* Main one-handed 100dvh app shell */
-.shell{max-width:760px;margin:0 auto;height:100dvh;height:100svh;display:flex;flex-direction:column;background:var(--bg);position:relative;overflow:hidden}
-@supports (height:100dvh){.shell{height:100dvh}}
+/* Viewport-locked one-handed mobile shell (immune to iOS WKWebView keyboard jump) */
+.shell{
+  position:fixed;top:0;left:50%;transform:translateX(-50%);
+  width:100%;max-width:720px;height:var(--app-h,100dvh);
+  display:flex;flex-direction:column;background:var(--bg);
+  overflow:hidden;
+  padding-top:env(safe-area-inset-top,0px);
+}
 
-.topbar{flex:0 0 auto;min-height:48px;background:var(--bg);border-bottom:1px solid var(--border);padding:6px 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:10}
-.top-left,.top-right{display:flex;align-items:center;gap:4px;flex:0 0 auto}
-.top-center{min-width:0;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;padding:2px 6px;border-radius:var(--radius-sm);border:0;background:transparent}
-.top-center:hover{background:var(--surface)}
-.top-title{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.25}
-.top-sub{font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.2}
+/* Minimal ChatGPT/Claude top bar */
+.topbar{
+  flex:0 0 auto;height:52px;background:var(--bg);
+  padding:0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  border-bottom:1px solid transparent;transition:border-color .18s ease;z-index:10;
+}
+.topbar.scrolled{border-bottom-color:var(--border)}
+.top-left,.top-right{display:flex;align-items:center;gap:2px;flex:0 0 auto}
+.top-center{
+  min-width:0;flex:1;height:40px;padding:0 10px;border-radius:12px;border:0;
+  background:transparent;cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+}
+.top-center:active,.top-center:hover{background:var(--surface)}
+.top-title-line{display:inline-flex;align-items:center;gap:5px;max-width:100%}
+.top-title{font-weight:600;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.top-chev{color:var(--subtle);flex:0 0 auto}
+.top-sub{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;margin-top:-1px}
 
-.icon-btn{position:relative;min-width:36px;min-height:36px;padding:0 8px;border-radius:var(--radius-sm);border:1px solid transparent;background:transparent;color:var(--fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:12px}
-.icon-btn:hover{background:var(--surface);border-color:var(--border)}
-.icon-btn.bordered{background:var(--surface);border-color:var(--border)}
-.icon-btn.bordered:hover{background:var(--elevated);border-color:var(--border-strong)}
+.icon-btn{
+  position:relative;width:40px;height:40px;padding:0;border-radius:12px;
+  border:0;background:transparent;color:var(--fg);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.icon-btn:hover,.icon-btn:active{background:var(--surface)}
+.icon-btn.bordered{background:var(--surface);border:1px solid var(--border)}
+.icon-btn.bordered:hover{background:var(--elevated)}
 
-.dot{width:7px;height:7px;border-radius:50%;background:var(--subtle);flex:0 0 auto;display:inline-block}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--subtle);flex:0 0 auto;display:inline-block}
 .dot.ok{background:var(--ok)}.dot.warn{background:var(--warn)}.dot.err{background:var(--err)}
-.dot-badge{position:absolute;top:6px;right:6px;width:7px;height:7px;border-radius:50%;background:var(--ok);border:1.5px solid var(--bg)}
+.dot-badge{position:absolute;top:8px;right:8px;width:8px;height:8px;border-radius:50%;background:var(--ok);border:2px solid var(--bg)}
 .dot-badge.warn{background:var(--warn)}
 
-/* Center scrollable Chat Canvas */
-.chat-canvas{flex:1 1 auto;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px 10px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
+/* Center smoothly scrollable Chat Canvas */
+.chat-canvas{
+  flex:1 1 0%;min-height:0;overflow-y:auto;overflow-x:hidden;
+  -webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;
+  padding:8px 16px 14px;display:block;
+}
 
-/* Home (New Chat) screen — anchored toward lower thumb zone */
-.home-view{margin-top:auto;display:flex;flex-direction:column;gap:12px;padding-bottom:2px}
-.home-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:10px 6px 4px}
-.home-mark{width:38px;height:38px;border-radius:11px;background:var(--surface);border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;color:var(--fg)}
-.home-title{font-size:16px;font-weight:600;letter-spacing:-.01em}
-.home-meta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px}
-.status-chip{min-height:28px;padding:3px 10px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:12px;display:inline-flex;align-items:center;gap:6px;cursor:pointer}
-.status-chip:hover{background:var(--card);border-color:var(--border-strong);color:var(--fg)}
-.status-chip b{color:var(--fg);font-variant-numeric:tabular-nums}
+/* Home (New Chat) screen — calm ChatGPT/Claude breathing room */
+.home-view{display:flex;flex-direction:column;min-height:100%;justify-content:flex-end;gap:18px;padding-top:16px}
+.home-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:6px 8px 2px}
+.home-mark{
+  width:42px;height:42px;border-radius:13px;background:var(--surface);
+  border:1px solid var(--border);display:inline-flex;align-items:center;justify-content:center;color:var(--fg);
+}
+.home-title{font-size:21px;font-weight:600;letter-spacing:-.02em;line-height:1.25}
+.home-status-line{
+  display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;
+  border:1px solid var(--border);background:var(--surface);color:var(--muted);
+  font-size:12.5px;cursor:pointer;
+}
+.home-status-line:active,.home-status-line:hover{background:var(--card);color:var(--fg)}
+.home-status-line b{color:var(--fg);font-weight:600}
 
-.section-label{font-size:11px;font-weight:600;color:var(--subtle);text-transform:uppercase;letter-spacing:.05em;padding:2px 2px 0;display:flex;align-items:center;justify-content:space-between}
-.list-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
-.row{width:100%;text-align:left;padding:10px 12px;border:0;border-bottom:1px solid var(--border);background:transparent;cursor:pointer;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;transition:background .12s ease}
-.row:last-child{border-bottom:none}
-.row:hover,.row:active{background:var(--card)}
-.row.active-row{background:var(--elevated)}
+/* Calm recent/pinned chats (borderless ChatGPT rows, generous touch targets) */
+.home-section{display:block}
+.section-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 4px 6px;font-size:12px;font-weight:600;color:var(--subtle);
+  letter-spacing:.03em;text-transform:uppercase;
+}
+.link-btn{border:0;background:transparent;color:var(--muted);font-size:12.5px;font-weight:500;cursor:pointer;padding:4px 6px;border-radius:8px;text-transform:none;letter-spacing:0}
+.link-btn:active,.link-btn:hover{background:var(--surface);color:var(--fg)}
+
+.list-box{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.chat-row{
+  width:100%;text-align:left;padding:12px 14px;min-height:54px;border:0;
+  border-bottom:1px solid var(--border);background:transparent;cursor:pointer;
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  transition:background .12s ease;
+}
+.chat-row:first-child{border-radius:var(--radius) var(--radius) 0 0}
+.chat-row:last-child{border-bottom:none;border-radius:0 0 var(--radius) var(--radius)}
+.chat-row:only-child{border-radius:var(--radius)}
+.chat-row:active,.chat-row:hover{background:var(--card)}
+.chat-row.active-row{background:var(--elevated)}
 .row-main{min-width:0;flex:1;display:flex;flex-direction:column;gap:3px}
-.row-top{display:flex;align-items:center;gap:6px;min-width:0}
-.row-title{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
-.row-tag{font-size:10.5px;padding:1px 6px;border-radius:5px;background:var(--elevated);border:1px solid var(--border);color:var(--muted);white-space:nowrap;flex:0 0 auto}
-.row-tag.main-tag{color:var(--fg);border-color:var(--border-strong);font-weight:600}
-.row-hint{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.row-meta{font-size:11px;color:var(--subtle);white-space:nowrap;flex:0 0 auto;font-variant-numeric:tabular-nums;padding-top:2px;display:flex;flex-direction:column;align-items:flex-end;gap:4px}
-.unread-dot{width:7px;height:7px;border-radius:50%;background:var(--warn)}
+.row-top{display:flex;align-items:center;gap:8px;min-width:0}
+.row-title{font-weight:500;font-size:15px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1;color:var(--fg)}
+.row-sub{font-size:13px;line-height:1.35;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-right{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;flex:0 0 auto}
+.row-time{font-size:12px;color:var(--subtle);white-space:nowrap;font-variant-numeric:tabular-nums}
+.row-tag{font-size:11px;padding:2px 7px;border-radius:6px;background:var(--elevated);color:var(--muted);white-space:nowrap;flex:0 0 auto}
+.row-tag.main-tag{color:var(--fg);font-weight:600}
+.unread-dot{width:8px;height:8px;border-radius:50%;background:var(--warn)}
 
-.quick-strip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px 0}
-.quick-strip::-webkit-scrollbar{display:none}
-.quick-pill{flex:0 0 auto;min-height:32px;padding:5px 11px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--fg);font-size:12.5px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
-.quick-pill:hover{background:var(--card);border-color:var(--border-strong)}
+/* 2-column suggestion cards above composer (ChatGPT / Gemini style) */
+.suggest-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.suggest-card{
+  text-align:left;padding:11px 13px;border-radius:14px;border:1px solid var(--border);
+  background:var(--surface);cursor:pointer;display:flex;flex-direction:column;gap:2px;
+  min-height:58px;justify-content:center;transition:background .12s ease;
+}
+.suggest-card:active,.suggest-card:hover{background:var(--card);border-color:var(--border-strong)}
+.suggest-title{font-size:13.5px;font-weight:600;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.suggest-sub{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* Active Chat Thread bubbles */
-.thread-view{display:flex;flex-direction:column;gap:12px;padding-bottom:6px;min-height:100%}
-.thread-head-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 10px;border-radius:var(--radius-sm);background:var(--surface);border:1px solid var(--border);font-size:12px;color:var(--muted)}
-.thread-messages{display:flex;flex-direction:column;gap:10px;flex:1}
-.msg-row{display:flex;flex-direction:column;gap:5px;max-width:100%}
+/* Active Chat Thread — Claude/ChatGPT editorial legibility */
+.thread-view{display:flex;flex-direction:column;gap:16px;padding:6px 0 12px}
+.thread-meta-pill{
+  align-self:center;display:inline-flex;align-items:center;gap:7px;
+  padding:4px 12px;border-radius:999px;background:var(--surface);
+  border:1px solid var(--border);font-size:12px;color:var(--muted);
+}
+.msg-row{display:flex;flex-direction:column;gap:8px;max-width:100%}
 .msg-row.user{align-items:flex-end}
-.msg-row.assistant{align-items:flex-start}
-.bubble{max-width:90%;padding:10px 13px;font-size:13.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
-.bubble.user{background:var(--elevated);color:var(--fg);border:1px solid var(--border);border-radius:16px 16px 4px 16px}
-.bubble.assistant{background:var(--surface);color:var(--fg);border:1px solid var(--border);border-radius:16px 16px 16px 4px;max-width:96%}
-.msg-actions{display:flex;flex-wrap:wrap;gap:6px;padding-top:2px}
-.mini-btn{min-height:28px;padding:3px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:11.5px;cursor:pointer;display:inline-flex;align-items:center;gap:5px}
-.mini-btn:hover{color:var(--fg);border-color:var(--border-strong);background:var(--card)}
-.mini-btn.primary{background:var(--primary-bg);color:var(--primary-fg);border-color:var(--primary-bg);font-weight:600}
-.typing-row{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:14px;background:var(--surface);border:1px solid var(--border);font-size:12.5px;color:var(--muted)}
-@keyframes pulseDot{0%,100%{opacity:.35}50%{opacity:1}}
+.msg-row.assistant{align-items:stretch}
+.bubble-user{
+  max-width:86%;padding:11px 15px;font-size:15.5px;line-height:1.5;
+  background:var(--elevated);color:var(--fg);
+  border-radius:20px 20px 6px 20px;white-space:pre-wrap;word-break:break-word;
+}
+.prose-assistant{
+  padding:2px 2px 0;font-size:15.5px;line-height:1.62;color:var(--fg);
+  white-space:pre-wrap;word-break:break-word;
+}
+.msg-actions{display:flex;flex-wrap:wrap;gap:8px;padding-top:2px}
+.action-chip{
+  min-height:34px;padding:5px 12px;border-radius:999px;
+  border:1px solid var(--border);background:var(--surface);color:var(--muted);
+  font-size:12.5px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px;
+}
+.action-chip:active,.action-chip:hover{color:var(--fg);border-color:var(--border-strong);background:var(--card)}
+.action-chip.primary{background:var(--primary-bg);color:var(--primary-fg);border-color:var(--primary-bg);font-weight:600}
+.typing-row{
+  align-self:flex-start;display:inline-flex;align-items:center;gap:9px;
+  padding:8px 14px;border-radius:999px;background:var(--surface);
+  border:1px solid var(--border);font-size:13px;color:var(--muted);
+}
+@keyframes pulseDot{0%,100%{opacity:.3}50%{opacity:1}}
 .pulse{animation:pulseDot 1.3s ease-in-out infinite}
 
-/* Bottom One-Handed Thumb Dock */
-.bottom-dock{flex:0 0 auto;background:var(--bg);border-top:1px solid var(--border);padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:6px;z-index:12}
-.target-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px;min-height:24px}
-.target-pill{max-width:78%;min-height:24px;padding:2px 9px;border-radius:999px;border:1px solid var(--border);background:var(--surface);color:var(--muted);font-size:11.5px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;overflow:hidden}
-.target-pill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.target-pill:hover{border-color:var(--border-strong);color:var(--fg)}
-.target-reset{min-height:24px;padding:2px 8px;border-radius:999px;border:0;background:transparent;color:var(--subtle);font-size:11.5px;cursor:pointer}
-.target-reset:hover{color:var(--fg);background:var(--surface)}
-
-.composer-pill{display:flex;align-items:flex-end;gap:6px;padding:5px 6px 5px 7px;border-radius:22px;background:var(--surface);border:1px solid var(--border-strong);transition:border-color .14s ease}
+/* Bottom One-Handed Thumb Dock (2-row ChatGPT/Claude floating capsule + clean nav) */
+.bottom-dock{
+  flex:0 0 auto;background:var(--bg);
+  padding:6px 12px calc(6px + env(safe-area-inset-bottom,0px));
+  display:flex;flex-direction:column;gap:6px;z-index:12;
+}
+.composer-pill{
+  display:flex;flex-direction:column;gap:6px;
+  padding:10px 10px 8px 14px;border-radius:24px;
+  background:var(--surface);border:1px solid var(--border-strong);
+  transition:border-color .15s ease;
+}
 .composer-pill:focus-within{border-color:var(--fg)}
-.comp-btn{width:34px;height:34px;flex:0 0 auto;border-radius:50%;border:0;background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
-.comp-btn:hover{background:var(--elevated);color:var(--fg)}
-.comp-btn.recording{color:var(--err);background:var(--elevated)}
-.chat-input{flex:1;min-width:0;max-height:118px;min-height:24px;padding:6px 4px;border:0;background:transparent;color:var(--fg);font-size:14.5px;line-height:1.38;resize:none;outline:none;overflow-y:auto}
+.chat-input{
+  width:100%;max-height:126px;min-height:24px;padding:0 4px 0 0;border:0;
+  background:transparent;color:var(--fg);
+  font-size:16px;line-height:1.4;resize:none;outline:none;overflow-y:auto;
+}
 .chat-input::placeholder{color:var(--subtle)}
-.send-btn{width:34px;height:34px;flex:0 0 auto;border-radius:50%;border:0;background:var(--primary-bg);color:var(--primary-fg);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;transition:opacity .12s ease,background .12s ease}
-.send-btn:hover{background:var(--primary-hover)}
-.send-btn:disabled{opacity:.35;cursor:not-allowed}
+.composer-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.composer-left,.composer-right{display:flex;align-items:center;gap:6px;min-width:0}
+.composer-left{flex:1;overflow:hidden}
+.dest-pill{
+  max-width:100%;min-height:32px;padding:4px 10px;border-radius:999px;
+  border:1px solid var(--border);background:var(--card);color:var(--muted);
+  font-size:12.5px;font-weight:500;cursor:pointer;
+  display:inline-flex;align-items:center;gap:6px;overflow:hidden;
+}
+.dest-pill span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dest-pill:active,.dest-pill:hover{color:var(--fg);border-color:var(--border-strong)}
+.dest-clear{
+  width:28px;height:28px;border-radius:50%;border:0;background:transparent;
+  color:var(--subtle);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+.dest-clear:active,.dest-clear:hover{background:var(--elevated);color:var(--fg)}
 
-/* Bottom 4-button one-handed nav bar */
-.bottom-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-top:2px}
-.bnav-btn{position:relative;min-height:42px;padding:4px 2px;border-radius:var(--radius-sm);border:0;background:transparent;color:var(--muted);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.5px;font-weight:500}
-.bnav-btn:hover,.bnav-btn:active{background:var(--surface);color:var(--fg)}
+.comp-btn{
+  width:36px;height:36px;flex:0 0 auto;border-radius:50%;border:0;
+  background:transparent;color:var(--muted);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.comp-btn:active,.comp-btn:hover{background:var(--elevated);color:var(--fg)}
+.comp-btn.recording{color:var(--err);background:var(--elevated)}
+.send-btn{
+  width:36px;height:36px;flex:0 0 auto;border-radius:50%;border:0;
+  background:var(--primary-bg);color:var(--primary-fg);cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;
+  transition:opacity .12s ease,transform .12s ease;
+}
+.send-btn:active{transform:scale(.94)}
+.send-btn:disabled{opacity:.3;cursor:not-allowed}
+
+/* Compact 4-button one-handed Bottom Navigation */
+.bottom-nav{display:grid;grid-template-columns:repeat(4,1fr);gap:2px}
+.bnav-btn{
+  position:relative;height:46px;padding:3px 2px;border-radius:12px;border:0;
+  background:transparent;color:var(--muted);cursor:pointer;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
+  font-size:11px;font-weight:500;
+}
+.bnav-btn:active,.bnav-btn:hover{background:var(--surface);color:var(--fg)}
 .bnav-btn[aria-expanded="true"]{background:var(--surface);color:var(--fg);font-weight:600}
-.bnav-badge{position:absolute;top:3px;right:calc(50% - 17px);min-width:15px;height:15px;padding:0 4px;border-radius:999px;background:var(--elevated);border:1px solid var(--border-strong);color:var(--fg);font-size:9.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
-.bnav-dot{position:absolute;top:5px;right:calc(50% - 14px);width:6px;height:6px;border-radius:50%;background:var(--ok)}
+.bnav-badge{
+  position:absolute;top:3px;right:calc(50% - 19px);min-width:16px;height:16px;
+  padding:0 4px;border-radius:999px;background:var(--elevated);border:1px solid var(--border-strong);
+  color:var(--fg);font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;
+}
+.bnav-dot{position:absolute;top:6px;right:calc(50% - 15px);width:7px;height:7px;border-radius:50%;background:var(--ok)}
 
-/* Left Slide-Over Sidebar (<dialog id="drawer-dialog">) */
-.drawer-dialog{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--fg);overflow:hidden}
+/* Left Slide-Over Sidebar (<dialog id="drawer-dialog">) with native scroll */
+.drawer-dialog{
+  position:fixed;inset:0;width:100%;height:var(--app-h,100dvh);
+  max-width:none;max-height:none;margin:0;padding:0;border:0;
+  background:transparent;color:var(--fg);overflow:hidden;
+}
 .drawer-dialog[open]{display:flex;justify-content:flex-start}
 .drawer-dialog:modal{overscroll-behavior:contain}
-.drawer-dialog::backdrop{background:rgba(0,0,0,.64);overflow:hidden;overscroll-behavior:contain}
-.drawer{width:min(340px,86vw);height:100dvh;height:100svh;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
-@supports (height:100dvh){.drawer{height:100dvh}}
-.drawer-head{padding:10px 10px 8px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:6px}
+.drawer-dialog::backdrop{background:rgba(0,0,0,.62);overscroll-behavior:contain}
+.drawer{
+  width:min(340px,86vw);height:100%;
+  background:var(--bg);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;overflow:hidden;
+  padding-top:env(safe-area-inset-top,0px);
+  animation:slideInLeft .22s var(--ease);
+}
+@keyframes slideInLeft{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+.drawer-head{
+  flex:0 0 auto;padding:10px 12px 8px;
+  display:flex;align-items:center;gap:8px;
+}
 .search-wrap{position:relative;flex:1;min-width:0}
-.search-input{width:100%;min-height:34px;padding:5px 10px 5px 30px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);color:var(--fg);font-size:13px}
+.search-input{
+  width:100%;height:40px;padding:0 12px 0 36px;border-radius:999px;
+  border:1px solid var(--border);background:var(--surface);color:var(--fg);font-size:16px;
+}
 .search-input:focus{border-color:var(--border-strong);outline:none}
-.search-ico{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--subtle);pointer-events:none;display:flex}
+.search-ico{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--subtle);pointer-events:none;display:flex}
 
-.drawer-filters{padding:8px 10px 6px;display:flex;flex-direction:column;gap:7px;border-bottom:1px solid var(--border)}
-.pills{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none}
-.pills::-webkit-scrollbar{display:none}
-.pill{flex:0 0 auto;min-height:28px;padding:3px 10px;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--muted);cursor:pointer;font-size:12px;display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.pill:hover{border-color:var(--border-strong);color:var(--fg)}
+.drawer-filters{flex:0 0 auto;padding:2px 12px 10px;display:flex;flex-direction:column;gap:8px;border-bottom:1px solid var(--border)}
+.h-scroll{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;touch-action:pan-x;-webkit-overflow-scrolling:touch}
+.h-scroll::-webkit-scrollbar{display:none}
+.pill{
+  flex:0 0 auto;min-height:32px;padding:4px 12px;border-radius:999px;
+  border:1px solid var(--border);background:var(--surface);color:var(--muted);
+  cursor:pointer;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:5px;white-space:nowrap;
+}
+.pill:active,.pill:hover{border-color:var(--border-strong);color:var(--fg)}
 .pill[aria-pressed="true"]{background:var(--primary-bg);color:var(--primary-fg);border-color:var(--primary-bg);font-weight:600}
 
-.drawer-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:8px 10px 12px;display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
-.drawer-group-title{font-size:11px;font-weight:600;color:var(--subtle);text-transform:uppercase;letter-spacing:.05em;padding:4px 4px 2px;display:flex;align-items:center;justify-content:space-between}
-.drawer-foot{padding:8px 10px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;gap:7px}
+/* CRITICAL iOS scroll fix: display:block + flex:1 1 0% + min-height:0 */
+.drawer-body{
+  flex:1 1 0%;min-height:0;display:block;
+  overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  touch-action:pan-y;overscroll-behavior:contain;
+  padding:8px 12px 24px;
+}
+.drawer-group{margin-bottom:14px}
+.drawer-group-title{
+  font-size:11.5px;font-weight:600;color:var(--subtle);
+  text-transform:uppercase;letter-spacing:.04em;
+  padding:4px 4px 6px;display:flex;align-items:center;justify-content:space-between;
+}
+.drawer-foot{
+  flex:0 0 auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--border);background:var(--surface);
+  display:flex;flex-direction:column;gap:8px;
+}
 .drawer-foot-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.foot-meta{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--subtle);padding:0 2px}
+.foot-meta{display:flex;justify-content:space-between;align-items:center;font-size:11.5px;color:var(--subtle);padding:0 2px}
 
-/* Bottom Sheets (<dialog class="sheet-dialog">) */
-.sheet-dialog{inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;color:var(--fg);overflow:hidden}
+/* Bottom Sheets (<dialog class="sheet-dialog">) — guaranteed smooth native scrolling */
+.sheet-dialog{
+  position:fixed;inset:0;width:100%;height:var(--app-h,100dvh);
+  max-width:none;max-height:none;margin:0;padding:0;border:0;
+  background:transparent;color:var(--fg);overflow:hidden;
+}
 .sheet-dialog[open]{display:flex;align-items:flex-end;justify-content:center}
 .sheet-dialog:modal{overscroll-behavior:contain}
-.sheet-dialog::backdrop{background:rgba(0,0,0,.64);overflow:hidden;overscroll-behavior:contain}
-.sheet{width:min(680px,100vw);max-height:86dvh;max-height:86svh;background:var(--surface);border-top:1px solid var(--border-strong);border-left:1px solid var(--border);border-right:1px solid var(--border);border-radius:18px 18px 0 0;display:flex;flex-direction:column;overflow:hidden;overscroll-behavior:contain}
-@supports (max-height:86dvh){.sheet{max-height:86dvh}}
-.sheet-handle{width:36px;height:4px;border-radius:999px;background:var(--border-strong);margin:8px auto 2px;flex:0 0 auto}
-.sheet-head{padding:8px 14px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 auto}
-.sheet-title{font-weight:600;font-size:15px}
-.sheet-body{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;-webkit-overflow-scrolling:touch}
-.sheet-foot{padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--border);background:var(--bg);display:flex;flex-direction:column;gap:8px;flex:0 0 auto}
+.sheet-dialog::backdrop{background:rgba(0,0,0,.62);overscroll-behavior:contain}
+.sheet{
+  width:min(680px,100vw);height:min(84%,calc(var(--app-h,100dvh) - 44px));
+  background:var(--bg);border-top:1px solid var(--border-strong);
+  border-radius:20px 20px 0 0;
+  display:flex;flex-direction:column;overflow:hidden;
+  animation:slideUpSheet .22s var(--ease);
+}
+@keyframes slideUpSheet{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.sheet-drag-zone{flex:0 0 auto;padding:8px 16px 12px;border-bottom:1px solid var(--border);touch-action:none}
+.sheet-handle{width:40px;height:4px;border-radius:999px;background:var(--border-strong);margin:0 auto 10px}
+.sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sheet-title{font-weight:600;font-size:17px;letter-spacing:-.01em}
 
-/* Shared cards, controls & settings */
-.card{background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm);padding:11px;display:flex;flex-direction:column;gap:9px}
-.label{font-size:12px;color:var(--muted);font-weight:500}
-.status-body{margin:0;padding:12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--bg);font-family:var(--font);font-size:13.5px;line-height:1.55;white-space:pre-wrap;word-break:break-word}
-.btn-row{display:flex;flex-wrap:wrap;gap:7px;align-items:center}
-.btn{min-height:36px;padding:7px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--card);color:var(--fg);cursor:pointer;font-size:13px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:6px}
-.btn:hover{background:var(--elevated);border-color:var(--border-strong)}
+/* CRITICAL iOS scroll fix: block container so children NEVER shrink/clip */
+.sheet-body{
+  flex:1 1 0%;min-height:0;display:block;
+  overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;
+  touch-action:pan-y;overscroll-behavior:contain;
+  padding:12px 14px calc(28px + env(safe-area-inset-bottom,0px));
+}
+.sheet-foot{
+  flex:0 0 auto;padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid var(--border);background:var(--surface);
+  display:flex;flex-direction:column;gap:8px;
+}
+
+/* Spacious monochrome Project Folder rows */
+.proj-list{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.proj-row{
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:8px 12px 8px 14px;min-height:54px;border-bottom:1px solid var(--border);
+}
+.proj-row:last-child{border-bottom:none}
+.proj-main{
+  flex:1;min-width:0;min-height:38px;text-align:left;border:0;background:transparent;
+  padding:0;cursor:pointer;display:flex;align-items:center;gap:11px;color:var(--fg);
+}
+.proj-main:active{opacity:.7}
+.proj-ico{color:var(--muted);flex:0 0 auto;display:inline-flex}
+.proj-name{font-weight:500;font-size:15px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Shared cards, Work Status & Settings */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:4px 14px;margin-bottom:12px}
+.label{font-size:12.5px;color:var(--muted);font-weight:500}
+.status-body{
+  margin:0;padding:14px;border-radius:var(--radius);border:1px solid var(--border);
+  background:var(--surface);font-family:var(--font);font-size:15px;line-height:1.6;
+  white-space:pre-wrap;word-break:break-word;
+}
+.btn-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{
+  min-height:42px;padding:8px 14px;border-radius:12px;border:1px solid var(--border);
+  background:var(--surface);color:var(--fg);cursor:pointer;font-size:14px;font-weight:500;
+  display:inline-flex;align-items:center;justify-content:center;gap:6px;
+}
+.btn:active,.btn:hover{background:var(--elevated);border-color:var(--border-strong)}
 .btn.primary{background:var(--primary-bg);color:var(--primary-fg);border-color:var(--primary-bg);font-weight:600}
 .btn.primary:hover{background:var(--primary-hover)}
 .btn.full{width:100%}
-.btn.sm{min-height:31px;padding:4px 9px;font-size:12px}
+.btn.sm{min-height:36px;padding:6px 10px;font-size:13px;border-radius:10px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 
-.proj-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 12px;border-bottom:1px solid var(--border)}
-.proj-row:last-child{border-bottom:none}
-.proj-main{flex:1;min-width:0;text-align:left;border:0;background:transparent;padding:4px 0;cursor:pointer;display:flex;align-items:center;gap:9px;color:var(--fg)}
-.proj-main:hover .proj-name{opacity:.8}
-.proj-ico{color:var(--muted);flex:0 0 auto;display:inline-flex}
-.proj-name{font-weight:500;font-size:14px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-
-.seg{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius-sm)}
-.seg button{min-height:29px;padding:4px 9px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-size:12px;font-weight:500}
+.seg{display:inline-flex;flex-wrap:wrap;gap:3px;padding:3px;background:var(--bg);border:1px solid var(--border);border-radius:10px}
+.seg button{min-height:32px;padding:4px 11px;border-radius:7px;border:1px solid transparent;background:transparent;color:var(--muted);cursor:pointer;font-size:13px;font-weight:500}
 .seg button:hover{color:var(--fg)}
 .seg button[aria-pressed="true"]{background:var(--card);color:var(--fg);border-color:var(--border-strong);font-weight:600}
 
-.setting-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.setting-row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--border)}
 .setting-row:last-child{border-bottom:none}
 .setting-info{min-width:0;flex:1 1 170px}
-.setting-name{font-size:13px;font-weight:500}
-.setting-desc{font-size:11.5px;color:var(--muted);margin-top:1px}
+.setting-name{font-size:14.5px;font-weight:500}
+.setting-desc{font-size:12.5px;color:var(--muted);margin-top:2px}
 .setting-ctrl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 
-.adv-box{border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--bg);overflow:hidden}
-.adv-box summary{padding:11px 12px;cursor:pointer;font-size:13px;font-weight:600;color:var(--muted);list-style:none;display:flex;align-items:center;justify-content:space-between}
+.adv-box{border:1px solid var(--border);border-radius:var(--radius);background:var(--surface);margin-bottom:12px}
+.adv-box summary{padding:13px 14px;cursor:pointer;font-size:14.5px;font-weight:600;color:var(--muted);list-style:none;display:flex;align-items:center;justify-content:space-between}
 .adv-box summary::-webkit-details-marker{display:none}
-.adv-box summary::after{content:"▾";font-size:12px;color:var(--subtle)}
+.adv-box summary::after{content:"▾";font-size:13px;color:var(--subtle)}
 .adv-box[open] summary{color:var(--fg);border-bottom:1px solid var(--border)}
 .adv-box[open] summary::after{content:"▴"}
-.adv-inner{padding:4px 12px 10px}
+.adv-inner{padding:4px 14px 12px}
 
-.switch{position:relative;width:42px;height:24px;border-radius:999px;border:1px solid var(--border-strong);background:var(--bg);cursor:pointer;padding:0;flex:0 0 auto}
-.switch::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--muted);transition:transform .15s ease,background .15s ease}
+.switch{position:relative;width:46px;height:26px;border-radius:999px;border:1px solid var(--border-strong);background:var(--bg);cursor:pointer;padding:0;flex:0 0 auto}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--muted);transition:transform .16s var(--ease),background .16s ease}
 .switch[aria-checked="true"]{background:var(--primary-bg);border-color:var(--primary-bg)}
-.switch[aria-checked="true"]::after{transform:translateX(18px);background:var(--primary-fg)}
-.num-input{width:68px;padding:5px 8px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);color:var(--fg);text-align:right;font-variant-numeric:tabular-nums;font-size:13px}
+.switch[aria-checked="true"]::after{transform:translateX(20px);background:var(--primary-fg)}
+.num-input{width:70px;height:36px;padding:4px 8px;border-radius:9px;border:1px solid var(--border);background:var(--bg);color:var(--fg);text-align:right;font-variant-numeric:tabular-nums;font-size:15px}
 .range{accent-color:var(--fg);cursor:pointer}
 
-.toast{position:fixed;bottom:calc(124px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);z-index:90;background:var(--elevated);color:var(--fg);border:1px solid var(--border-strong);border-radius:999px;padding:7px 14px;font-size:12.5px;display:none;max-width:90vw;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.toast{
+  position:fixed;bottom:calc(146px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
+  z-index:90;background:var(--elevated);color:var(--fg);border:1px solid var(--border-strong);
+  border-radius:999px;padding:8px 16px;font-size:13px;font-weight:500;display:none;
+  max-width:88vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.38);
+}
 .toast.show{display:block}
-.empty{padding:20px 12px;text-align:center;color:var(--muted);font-size:13px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.empty{padding:24px 14px;text-align:center;color:var(--muted);font-size:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
 .hidden{display:none!important}
 </style>
 </head>
 <body>
 <div class="shell" id="app-shell">
-  <header class="topbar">
+  <header class="topbar" id="topbar">
     <div class="top-left">
-      <button type="button" class="icon-btn" id="btn-sidebar" title="Чаты и проекты" aria-label="Открыть список чатов">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h11"/></svg>
+      <button type="button" class="icon-btn" id="btn-sidebar" title="Чаты" aria-label="Открыть чаты">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h11"/></svg>
         <span class="dot-badge hidden" id="sidebar-badge-dot"></span>
       </button>
     </div>
-    <button type="button" class="top-center" id="top-center-btn" aria-label="Сменить проект или чат">
-      <span class="top-title" id="chat-header-title">Antigravity</span>
-      <span class="top-sub" id="chat-header-sub">Новый чат · Триаж</span>
+    <button type="button" class="top-center" id="top-center-btn" aria-label="Выбрать проект или чат">
+      <span class="top-title-line">
+        <span class="top-title" id="chat-header-title">Antigravity</span>
+        <svg class="top-chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+      </span>
+      <span class="top-sub" id="chat-header-sub">Авто-триаж</span>
     </button>
     <div class="top-right">
       <button type="button" class="icon-btn" id="btn-refresh" title="Обновить" aria-label="Обновить">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
       </button>
       <button type="button" class="icon-btn" id="btn-new-chat" title="Новый чат" aria-label="Новый чат">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
       </button>
     </div>
   </header>
@@ -253,69 +453,82 @@ button,input,textarea,select{font:inherit;color:inherit}
     <section class="home-view" id="home-view">
       <div class="home-hero">
         <div class="home-mark" aria-hidden="true">
-          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
         </div>
         <div class="home-title">Чем займёмся?</div>
-        <div class="home-meta" id="home-status-chips"></div>
+        <button type="button" class="home-status-line" id="home-status-line" data-open-sidebar-filter="all">Antigravity</button>
       </div>
 
-      <div id="home-recent-sec">
-        <div class="section-label">
-          <span>Недавние и закреплённые</span>
-          <button type="button" class="target-reset" data-open-sidebar-filter="all">Все →</button>
+      <div class="home-section" id="home-recent-sec">
+        <div class="section-head">
+          <span>Продолжить</span>
+          <button type="button" class="link-btn" data-open-sidebar-filter="all">Все чаты →</button>
         </div>
-        <div class="list-box" id="home-recent-box" style="margin-top:6px"></div>
+        <div class="list-box" id="home-recent-box"></div>
       </div>
 
-      <div class="quick-strip" aria-label="Быстрые действия">
-        <button type="button" class="quick-pill" data-open-sheet="work">Статус работы</button>
-        <button type="button" class="quick-pill" data-open-sheet="projects">Проекты</button>
-        <button type="button" class="quick-pill" data-quick-action="clear_chat">Очистить чат</button>
+      <div class="suggest-grid" aria-label="Быстрые действия">
+        <button type="button" class="suggest-card" data-open-sheet="work">
+          <span class="suggest-title">Рабочий статус</span>
+          <span class="suggest-sub" id="sug-work-sub">Скопировать в 1 тап</span>
+        </button>
+        <button type="button" class="suggest-card" data-open-sheet="projects">
+          <span class="suggest-title">Папки проектов</span>
+          <span class="suggest-sub">Создать чат в проекте</span>
+        </button>
+        <button type="button" class="suggest-card" data-open-sidebar-filter="all">
+          <span class="suggest-title">Все чаты</span>
+          <span class="suggest-sub">Закреплённые и история</span>
+        </button>
+        <button type="button" class="suggest-card" data-quick-action="clear_chat">
+          <span class="suggest-title">Очистить чат</span>
+          <span class="suggest-sub">Убрать лишнее в TG</span>
+        </button>
       </div>
     </section>
 
     <section class="thread-view hidden" id="thread-view">
-      <div class="thread-head-bar" id="thread-head-bar"></div>
-      <div class="thread-messages" id="thread-messages"></div>
+      <div class="thread-meta-pill" id="thread-meta-pill"></div>
+      <div id="thread-messages" style="display:flex;flex-direction:column;gap:16px"></div>
     </section>
   </main>
 
   <div class="bottom-dock" id="bottom-dock">
-    <div class="target-bar">
-      <button type="button" class="target-pill" id="compose-target-pill"><span>⚡ Авто · Триаж</span></button>
-      <button type="button" class="target-reset hidden" id="compose-target-reset">× Авто</button>
-    </div>
-
     <div class="composer-pill" id="composer-pill">
-      <button type="button" class="comp-btn" id="btn-pick-project" title="Выбрать проект" aria-label="Выбрать папку проекта">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-      </button>
-      <textarea class="chat-input" id="chat-input" rows="1" placeholder="Написать или продиктовать..." aria-label="Сообщение"></textarea>
-      <button type="button" class="comp-btn" id="btn-mic" title="Голосовой ввод" aria-label="Голосовой ввод">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>
-      </button>
-      <button type="button" class="send-btn" id="btn-send" title="Отправить" aria-label="Отправить" disabled>
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-      </button>
+      <textarea class="chat-input" id="chat-input" rows="1" placeholder="Спросить Antigravity…" aria-label="Сообщение"></textarea>
+      <div class="composer-bar">
+        <div class="composer-left">
+          <button type="button" class="dest-pill" id="compose-dest-pill"><span>Проект: Авто</span></button>
+          <button type="button" class="dest-clear hidden" id="compose-dest-clear" title="Сбросить на новый чат" aria-label="Новый чат">✕</button>
+        </div>
+        <div class="composer-right">
+          <button type="button" class="comp-btn" id="btn-mic" title="Голосовой ввод" aria-label="Голосовой ввод">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>
+          </button>
+          <button type="button" class="send-btn" id="btn-send" title="Отправить" aria-label="Отправить" disabled>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+          </button>
+        </div>
+      </div>
     </div>
 
     <nav class="bottom-nav" id="bottom-nav" aria-label="Навигация">
       <button type="button" class="bnav-btn" id="nav-chats" aria-expanded="false">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
         <span>Чаты</span>
         <span class="bnav-badge hidden" id="nav-chats-badge">0</span>
       </button>
       <button type="button" class="bnav-btn" id="nav-projects" aria-expanded="false">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
         <span>Проекты</span>
       </button>
       <button type="button" class="bnav-btn" id="nav-work" aria-expanded="false">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
         <span>Работа</span>
         <span class="bnav-dot hidden" id="nav-work-dot"></span>
       </button>
       <button type="button" class="bnav-btn" id="nav-settings" aria-expanded="false">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>Ещё</span>
       </button>
     </nav>
@@ -327,21 +540,23 @@ button,input,textarea,select{font:inherit;color:inherit}
   <aside class="drawer">
     <div class="drawer-head">
       <div class="search-wrap">
-        <span class="search-ico" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
+        <span class="search-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
         <input type="search" class="search-input" id="search-input" placeholder="Поиск чатов" aria-label="Поиск чатов">
       </div>
-      <button type="button" class="icon-btn bordered" id="sidebar-new-chat" title="Новый чат" aria-label="Новый чат">＋</button>
-      <button type="button" class="icon-btn" id="sidebar-close" aria-label="Закрыть" autofocus>✕</button>
+      <button type="button" class="icon-btn bordered" id="sidebar-new-chat" title="Новый чат" aria-label="Новый чат">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+      </button>
+      <button type="button" class="icon-btn" id="sidebar-close" aria-label="Закрыть">✕</button>
     </div>
 
     <div class="drawer-filters">
-      <div class="pills">
+      <div class="h-scroll">
         <button type="button" class="pill" data-sb-filter="all" aria-pressed="true">Все</button>
         <button type="button" class="pill" data-sb-filter="running" aria-pressed="false">В работе</button>
         <button type="button" class="pill" data-sb-filter="waiting" aria-pressed="false">Ждут</button>
         <button type="button" class="pill" data-sb-filter="unread" aria-pressed="false">Непроч.</button>
       </div>
-      <div class="pills" id="sidebar-proj-pills"></div>
+      <div class="h-scroll" id="sidebar-proj-pills"></div>
       <button type="button" class="btn primary sm full hidden" id="sidebar-new-in-proj">＋ Новый чат в проекте</button>
     </div>
 
@@ -349,9 +564,9 @@ button,input,textarea,select{font:inherit;color:inherit}
 
     <div class="drawer-foot">
       <div class="drawer-foot-actions">
-        <button type="button" class="btn sm" data-open-sheet="work">📋 Работа</button>
-        <button type="button" class="btn sm" data-quick-action="clear_chat">🧹 Очистить</button>
-        <button type="button" class="btn sm" data-open-sheet="settings">⚙️ Ещё</button>
+        <button type="button" class="btn sm" data-open-sheet="work">Работа</button>
+        <button type="button" class="btn sm" data-quick-action="clear_chat">Очистить</button>
+        <button type="button" class="btn sm" data-open-sheet="settings">Ещё</button>
       </div>
       <div class="foot-meta">
         <span id="ver-footer">Antigravity</span>
@@ -364,13 +579,15 @@ button,input,textarea,select{font:inherit;color:inherit}
 <!-- Bottom Sheet: Projects -->
 <dialog class="sheet-dialog" id="sheet-projects" aria-labelledby="sheet-projects-title">
   <div class="sheet">
-    <div class="sheet-handle"></div>
-    <div class="sheet-head">
-      <span class="sheet-title" id="sheet-projects-title">Проекты</span>
-      <button type="button" class="icon-btn" id="projects-close" aria-label="Закрыть">✕</button>
+    <div class="sheet-drag-zone">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <span class="sheet-title" id="sheet-projects-title">Проекты</span>
+        <button type="button" class="icon-btn" id="projects-close" aria-label="Закрыть">✕</button>
+      </div>
     </div>
     <div class="sheet-body">
-      <div class="list-box" id="projects-list-box"></div>
+      <div class="proj-list" id="projects-list-box"></div>
     </div>
   </div>
 </dialog>
@@ -378,26 +595,28 @@ button,input,textarea,select{font:inherit;color:inherit}
 <!-- Bottom Sheet: Work Status -->
 <dialog class="sheet-dialog" id="sheet-work" aria-labelledby="sheet-work-title">
   <div class="sheet" id="panel-work">
-    <div class="sheet-handle"></div>
-    <div class="sheet-head">
-      <div>
-        <div class="sheet-title" id="sheet-work-title">Рабочий статус</div>
-        <div class="label" id="ws-meta"></div>
+    <div class="sheet-drag-zone">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <div>
+          <div class="sheet-title" id="sheet-work-title">Рабочий статус</div>
+          <div class="label" id="ws-meta"></div>
+        </div>
+        <button type="button" class="icon-btn" id="work-close" aria-label="Закрыть">✕</button>
       </div>
-      <button type="button" class="icon-btn" id="work-close" aria-label="Закрыть">✕</button>
     </div>
     <div class="sheet-body">
       <div id="ws-empty" class="empty">
         <div>Сохранённого рабочего статуса пока нет.</div>
         <button type="button" class="btn primary" data-quick-action="workstatus">Собрать статус</button>
       </div>
-      <div id="ws-content" class="hidden" style="display:flex;flex-direction:column;gap:10px">
+      <div id="ws-content" class="hidden">
         <div class="status-body" id="ws-body"></div>
       </div>
     </div>
     <div class="sheet-foot">
       <button type="button" class="btn primary full" id="btn-copy-ws">Скопировать статус</button>
-      <div class="btn-row" style="justify-content:space-between">
+      <div class="btn-row">
         <button type="button" class="btn sm" style="flex:1" data-quick-action="workstatus">Собрать свежий</button>
         <button type="button" class="btn sm" style="flex:1" data-quick-action="show_work_status">Показать в TG</button>
       </div>
@@ -408,12 +627,14 @@ button,input,textarea,select{font:inherit;color:inherit}
 <!-- Bottom Sheet: Settings & Quick Controls -->
 <dialog class="sheet-dialog" id="sheet-settings" aria-labelledby="sheet-settings-title">
   <div class="sheet" id="panel-settings">
-    <div class="sheet-handle"></div>
-    <div class="sheet-head">
-      <span class="sheet-title" id="sheet-settings-title">Настройки и действия</span>
-      <div style="display:flex;align-items:center;gap:6px">
-        <button type="button" class="icon-btn bordered" id="btn-theme" title="Сменить тему" aria-label="Сменить тему">☀</button>
-        <button type="button" class="icon-btn" id="settings-close" aria-label="Закрыть">✕</button>
+    <div class="sheet-drag-zone">
+      <div class="sheet-handle"></div>
+      <div class="sheet-head">
+        <span class="sheet-title" id="sheet-settings-title">Настройки</span>
+        <div style="display:flex;align-items:center;gap:4px">
+          <button type="button" class="icon-btn bordered" id="btn-theme" title="Сменить тему" aria-label="Сменить тему">☀</button>
+          <button type="button" class="icon-btn" id="settings-close" aria-label="Закрыть">✕</button>
+        </div>
       </div>
     </div>
     <div class="sheet-body">
@@ -505,7 +726,7 @@ button,input,textarea,select{font:inherit;color:inherit}
               <input type="number" class="num-input" id="num-thresh" inputmode="decimal" step="0.1" min="1.2" max="5.0">
             </div>
           </div>
-          <div class="btn-row" style="padding-top:10px">
+          <div class="btn-row" style="padding-top:12px">
             <button type="button" class="btn sm" id="btn-copy-json">Копировать JSON</button>
             <button type="button" class="btn sm" data-quick-action="clear_chat">Очистить чат</button>
             <button type="button" class="btn sm" data-quick-action="reload">Перезапуск</button>
@@ -520,7 +741,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 </dialog>
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script id="agy-boot" type="application/json">{"allowInitDataApi": false, "version": "2.0.0"}</script>
+<script id="agy-boot" type="application/json">{"allowInitDataApi": false, "version": "2.1.0"}</script>
 <script>(function(){
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const bootEl = document.getElementById("agy-boot");
@@ -528,6 +749,29 @@ button,input,textarea,select{font:inherit;color:inherit}
   try { boot = bootEl ? JSON.parse(bootEl.textContent || "{}") : {}; } catch(_){}
   const ac = new AbortController();
   const sig = { signal: ac.signal };
+
+  // Lock exact viewport height to Telegram WebView / visualViewport (prevents iOS layout shift)
+  function syncViewportHeight(){
+    let h = window.innerHeight || 0;
+    if (tg && typeof tg.viewportHeight === "number" && tg.viewportHeight > 220) {
+      h = Math.min(h || tg.viewportHeight, tg.viewportHeight);
+    } else if (window.visualViewport && window.visualViewport.height > 220) {
+      h = window.visualViewport.height;
+    }
+    if (h > 220) {
+      document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
+    }
+    try { window.scrollTo(0, 0); } catch(_){}
+  }
+  syncViewportHeight();
+  window.addEventListener("resize", syncViewportHeight, sig);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", syncViewportHeight, sig);
+    window.visualViewport.addEventListener("scroll", () => { try { window.scrollTo(0, 0); } catch(_){} }, sig);
+  }
+  if (tg && typeof tg.onEvent === "function") {
+    try { tg.onEvent("viewportChanged", syncViewportHeight); } catch(_){}
+  }
 
   const sysDarkMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
   const initialTheme = (tg && tg.colorScheme)
@@ -548,7 +792,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     mode: boot.localToken ? "live" : "snapshot",
     localToken: boot.localToken || "",
     initData: tg && tg.initData ? tg.initData : "",
-    version: boot.version || "2.0.0",
+    version: boot.version || "2.1.0",
     data: null,
     activeConvId: "",
     activeConvDetail: null,
@@ -580,7 +824,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(showToast._tm);
-    showToast._tm = setTimeout(() => el.classList.remove("show"), 2600);
+    showToast._tm = setTimeout(() => el.classList.remove("show"), 2500);
   }
 
   async function copyPlainText(txt){
@@ -613,7 +857,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     document.documentElement.setAttribute("data-theme", state.theme);
     if (tg) {
       try {
-        const bg = state.theme === "light" ? "#F5F5F5" : "#0F0F0F";
+        const bg = state.theme === "light" ? "#F7F7F7" : "#0E0E0E";
         if (typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(bg);
         if (typeof tg.setHeaderColor === "function") tg.setHeaderColor(bg);
       } catch(_){}
@@ -655,7 +899,6 @@ button,input,textarea,select{font:inherit;color:inherit}
   }
 
   async function decodeUrlSnapshot(){
-    // 1. Primary: query param ?d= / ?j= (100% preserved by Telegram when injecting #tgWebAppData=...)
     const qParams = new URLSearchParams(window.location.search || "");
     const qd = qParams.get("d");
     const qj = qParams.get("j");
@@ -663,7 +906,6 @@ button,input,textarea,select{font:inherit;color:inherit}
     if (qd) snap = await decodeEncodedPayload("d", qd);
     if (!snap && qj) snap = await decodeEncodedPayload("j", qj);
 
-    // 2. Fallback: hash param #d= / #j= parsed safely via URLSearchParams (ignores &tgWebAppData=...)
     if (!snap && window.location.hash) {
       const hRaw = window.location.hash.replace(/^#/, "");
       const hParams = new URLSearchParams(hRaw);
@@ -681,7 +923,6 @@ button,input,textarea,select{font:inherit;color:inherit}
       return snap;
     }
 
-    // 3. Fallback: cached snapshot within current session
     try {
       const cached = sessionStorage.getItem(SNAP_CACHE_KEY);
       if (cached) return JSON.parse(cached);
@@ -757,7 +998,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     return hit ? hit.label : pkey;
   }
 
-  // Dialog & BackButton management
+  // Dialog & Telegram BackButton management
   const sidebarDialog = document.getElementById("drawer-dialog");
   const sheetProjects = document.getElementById("sheet-projects");
   const sheetWork = document.getElementById("sheet-work");
@@ -782,10 +1023,16 @@ button,input,textarea,select{font:inherit;color:inherit}
     });
     updateNavExpanded();
     syncBackButton();
+    syncViewportHeight();
   }
   function openDialog(dlg){
     if (!dlg) return;
+    // Blur composer first so iOS keyboard never clashes with opening sheet
+    if (document.activeElement && document.activeElement.tagName === "TEXTAREA") {
+      try { document.activeElement.blur(); } catch(_){}
+    }
     closeAllDialogs(dlg);
+    syncViewportHeight();
     if (!dlg.open) {
       if (typeof dlg.showModal === "function") dlg.showModal();
       else dlg.setAttribute("open", "");
@@ -809,32 +1056,53 @@ button,input,textarea,select{font:inherit;color:inherit}
   allDialogs.forEach(dlg => {
     if (!dlg) return;
     dlg.addEventListener("click", e => {
-      if (e.target === dlg) { dlg.close(); updateNavExpanded(); syncBackButton(); }
+      if (e.target === dlg) { dlg.close(); updateNavExpanded(); syncBackButton(); syncViewportHeight(); }
     }, sig);
     dlg.addEventListener("close", () => {
       updateNavExpanded();
       syncBackButton();
+      syncViewportHeight();
     }, sig);
+  });
+
+  // Swipe down on sheet handle/header to close bottom sheets cleanly
+  document.querySelectorAll(".sheet-drag-zone").forEach(zone => {
+    let sy = 0;
+    zone.addEventListener("touchstart", e => {
+      if (e.touches && e.touches.length === 1) sy = e.touches[0].clientY;
+    }, { passive: true, signal: ac.signal });
+    zone.addEventListener("touchend", e => {
+      if (!e.changedTouches || !e.changedTouches.length) return;
+      if (e.changedTouches[0].clientY - sy > 48) {
+        haptic("select");
+        closeAllDialogs(null);
+      }
+    }, { passive: true, signal: ac.signal });
   });
 
   if (tg && tg.BackButton && typeof tg.BackButton.onClick === "function") {
     tg.BackButton.onClick(() => {
-      if (anyDialogOpen()) {
-        closeAllDialogs(null);
-      } else if (state.activeConvId) {
-        startNewChat();
-      }
+      if (anyDialogOpen()) closeAllDialogs(null);
+      else if (state.activeConvId) startNewChat("", false);
     });
   }
 
-  function startNewChat(projectKey){
+  function startNewChat(projectKey, autoFocus){
     state.activeConvId = "";
     state.activeConvDetail = null;
     if (typeof projectKey === "string") state.composeProject = projectKey;
     closeAllDialogs(null);
     render();
-    const inp = document.getElementById("chat-input");
-    if (inp) inp.focus();
+    if (autoFocus) {
+      const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
+      if (!isTouch) {
+        const inp = document.getElementById("chat-input");
+        if (inp) inp.focus();
+      }
+    }
+    if (projectKey) {
+      showToast("Проект: " + findProjectLabel(projectKey));
+    }
   }
 
   async function openConversation(cid){
@@ -868,27 +1136,34 @@ button,input,textarea,select{font:inherit;color:inherit}
     requestAnimationFrame(() => { canvas.scrollTop = canvas.scrollHeight; });
   }
 
+  // Topbar hairline appears softly when canvas scrolls
+  const chatCanvas = document.getElementById("chat-canvas");
+  chatCanvas.addEventListener("scroll", () => {
+    document.getElementById("topbar").classList.toggle("scrolled", chatCanvas.scrollTop > 4);
+  }, { passive: true, signal: ac.signal });
+
   function renderConvRowHtml(c, opts){
     const id = convKey(c);
     const isActive = state.activeConvId && (state.activeConvId === id);
     const dotCls = statusDotClass(c.status);
     const unread = isConvUnread(c);
-    const pinPrefix = c.pinned ? "📌 " : "";
     const mainTag = c.is_main ? '<span class="row-tag main-tag">MAIN</span>' : "";
-    const projTag = (opts && opts.hideProject) ? "" : '<span class="row-tag">' + esc(c.project_label || "Общее") + '</span>';
-    const hintText = c.hint || c.reply_snippet || c.user_snippet || "";
-    return '<button type="button" class="row' + (isActive ? ' active-row' : '') + '" data-open-conv="' + esc(id) + '">' +
+    const subParts = [];
+    if (!(opts && opts.hideProject) && c.project_label) subParts.push(c.project_label);
+    const preview = c.hint || c.reply_snippet || c.user_snippet || "";
+    if (preview) subParts.push(preview);
+    return '<button type="button" class="chat-row' + (isActive ? ' active-row' : '') + '" data-open-conv="' + esc(id) + '">' +
       '<div class="row-main">' +
         '<div class="row-top">' +
           '<span class="dot ' + dotCls + '" title="' + esc(statusLabel(c.status)) + '"></span>' +
-          '<span class="row-title">' + pinPrefix + esc(c.title || c.short_id) + '</span>' +
-          mainTag + projTag +
+          '<span class="row-title">' + esc(c.title || c.short_id) + '</span>' +
+          mainTag +
         '</div>' +
-        (hintText ? '<div class="row-hint">' + esc(hintText) + '</div>' : '') +
+        (subParts.length ? '<div class="row-sub">' + esc(subParts.join(" · ")) + '</div>' : '') +
       '</div>' +
-      '<div class="row-meta">' +
-        '<span>' + esc(c.elapsed || "") + '</span>' +
-        (unread ? '<span class="unread-dot" title="Новое / ждёт"></span>' : '') +
+      '<div class="row-right">' +
+        '<span class="row-time">' + esc(c.elapsed || "") + '</span>' +
+        (unread ? '<span class="unread-dot" title="Новое"></span>' : '') +
       '</div>' +
     '</button>';
   }
@@ -917,16 +1192,11 @@ button,input,textarea,select{font:inherit;color:inherit}
     if (state.activeConvId) {
       const conv = findConv(state.activeConvId) || state.activeConvDetail;
       titleEl.textContent = (conv && conv.title) || "Чат";
-      const parts = [
-        conv && conv.project_label,
-        conv && statusLabel(conv.status),
-        conv && conv.elapsed
-      ].filter(Boolean);
+      const parts = [conv && conv.project_label, conv && statusLabel(conv.status)].filter(Boolean);
       subEl.textContent = parts.join(" · ") || (d.machine || "Antigravity");
     } else {
       titleEl.textContent = state.composeProject ? findProjectLabel(state.composeProject) : "Antigravity";
-      const modeLabel = state.composeProject ? "Новый чат в проекте" : "Новый чат · Триаж";
-      subEl.textContent = (d.machine ? d.machine + " · " : "") + modeLabel;
+      subEl.textContent = (d.machine ? d.machine + " · " : "") + (state.composeProject ? "Новый чат" : "Авто-триаж");
     }
   }
 
@@ -935,14 +1205,14 @@ button,input,textarea,select{font:inherit;color:inherit}
     const convs = d.conversations || [];
     const runN = convs.filter(c => c.status === "running").length;
     const waitN = convs.filter(c => c.status === "waiting").length;
-    const pinN = convs.filter(c => c.pinned || c.is_main).length;
+    const hasWs = Boolean(d.work_status && d.work_status.plain);
 
-    const heroSub = document.getElementById("home-status-chips");
-    heroSub.innerHTML =
-      '<button type="button" class="status-chip" data-open-sidebar-filter="running"><span class="dot ok"></span>В работе <b>' + runN + '</b></button>' +
-      '<button type="button" class="status-chip" data-open-sidebar-filter="waiting"><span class="dot warn"></span>Ждут <b>' + waitN + '</b></button>' +
-      (pinN > 0 ? '<button type="button" class="status-chip" data-open-sidebar-filter="all">📌 Закреп. <b>' + pinN + '</b></button>' : '') +
-      '<button type="button" class="status-chip" data-open-sidebar-filter="all">Чаты <b>' + convs.length + '</b></button>';
+    const statusLine = document.getElementById("home-status-line");
+    const bits = [];
+    if (runN > 0) bits.push('<span class="dot ok"></span> В работе <b>' + runN + '</b>');
+    if (waitN > 0) bits.push('<span class="dot warn"></span> Ждут <b>' + waitN + '</b>');
+    if (!bits.length) bits.push((d.machine || "Antigravity") + ' · чатов: <b>' + convs.length + '</b>');
+    statusLine.innerHTML = bits.join(' &nbsp;·&nbsp; ');
 
     const quickBox = document.getElementById("home-recent-box");
     const quickSec = document.getElementById("home-recent-sec");
@@ -950,27 +1220,30 @@ button,input,textarea,select{font:inherit;color:inherit}
       quickSec.classList.remove("hidden");
       quickBox.innerHTML =
         '<div class="empty">' +
-          '<div>Список чатов ещё не загружен в эту кнопку.</div>' +
+          '<div>Список чатов ещё не загружен</div>' +
           '<button type="button" class="btn primary sm" data-quick-action="refresh_app">Обновить чаты из TG</button>' +
         '</div>';
     } else {
       quickSec.classList.remove("hidden");
-      quickBox.innerHTML = convs.slice(0, 4).map(c => renderConvRowHtml(c)).join("");
+      quickBox.innerHTML = convs.slice(0, 3).map(c => renderConvRowHtml(c)).join("");
     }
+
+    const wsSub = document.getElementById("sug-work-sub");
+    if (wsSub) wsSub.textContent = hasWs ? (d.work_status.updated_label || "Готов к копированию") : "Собрать из почты и TG";
   }
 
   function renderChatThread(){
     const conv = findConv(state.activeConvId);
     const det = state.activeConvDetail;
     const merged = Object.assign({}, conv || {}, det || {});
-    const headBar = document.getElementById("thread-head-bar");
+    const metaEl = document.getElementById("thread-meta-pill");
     const msgsEl = document.getElementById("thread-messages");
     if (!merged.id && !merged.short_id) return;
 
-    headBar.innerHTML =
-      '<span><span class="dot ' + statusDotClass(merged.status) + '" style="margin-right:6px"></span>' +
-      esc(merged.project_label || "Общее") + ' · ' + esc(statusLabel(merged.status)) + '</span>' +
-      '<button type="button" class="mini-btn" id="btn-back-home">＋ Новый</button>';
+    metaEl.innerHTML =
+      '<span class="dot ' + statusDotClass(merged.status) + '"></span>' +
+      '<span>' + esc(merged.project_label || "Общее") + ' · ' + esc(statusLabel(merged.status)) +
+      (merged.elapsed ? ' · ' + esc(merged.elapsed) : '') + '</span>';
 
     const turns = [];
     if (det && Array.isArray(det.turns) && det.turns.length) {
@@ -986,22 +1259,26 @@ button,input,textarea,select{font:inherit;color:inherit}
 
     let html = "";
     if (!turns.length) {
-      html += '<div class="empty"><div>В снимке нет текста этого чата.</div>' +
-        '<button type="button" class="btn sm" data-show-conv="' + esc(convKey(merged)) + '">Показать полный ответ в TG</button></div>';
+      html += '<div class="empty"><div>Текст чата не попал в снимок</div>' +
+        '<button type="button" class="btn sm" data-show-conv="' + esc(convKey(merged)) + '">Показать полный в TG</button></div>';
     } else {
       turns.forEach((t, idx) => {
         const isLastAssistant = (t.role === "assistant" && idx === turns.length - 1);
         html += '<div class="msg-row ' + t.role + '">';
-        html += '<div class="bubble ' + t.role + '">' + esc(t.text) + '</div>';
+        if (t.role === "user") {
+          html += '<div class="bubble-user">' + esc(t.text) + '</div>';
+        } else {
+          html += '<div class="prose-assistant">' + esc(t.text) + '</div>';
+        }
         if (isLastAssistant) {
           html += '<div class="msg-actions">';
-          html += '<button type="button" class="mini-btn" data-copy-reply="' + esc(t.text) + '">Копировать</button>';
+          html += '<button type="button" class="action-chip" data-copy-reply="' + esc(t.text) + '">Копировать</button>';
           if (!canCallLiveApi()) {
-            html += '<button type="button" class="mini-btn" data-show-conv="' + esc(convKey(merged)) + '">Полный ответ в TG</button>';
+            html += '<button type="button" class="action-chip" data-show-conv="' + esc(convKey(merged)) + '">Полный в TG</button>';
           }
           if (merged.status === "waiting") {
-            html += '<button type="button" class="mini-btn primary" data-confirm-reply="Да, подтверждаю, продолжай.">Подтвердить</button>';
-            html += '<button type="button" class="mini-btn" data-confirm-reply="Нет, отмена, не выполняй это действие.">Отмена</button>';
+            html += '<button type="button" class="action-chip primary" data-confirm-reply="Да, подтверждаю, продолжай.">Подтвердить</button>';
+            html += '<button type="button" class="action-chip" data-confirm-reply="Нет, отмена, не выполняй это действие.">Отмена</button>';
           }
           html += '</div>';
         }
@@ -1010,12 +1287,9 @@ button,input,textarea,select{font:inherit;color:inherit}
     }
 
     if (merged.status === "running") {
-      html += '<div class="msg-row assistant"><div class="typing-row"><span class="dot ok pulse"></span>Агент сейчас выполняет задачу…</div></div>';
+      html += '<div class="typing-row"><span class="dot ok pulse"></span>Агент работает над задачей…</div>';
     }
     msgsEl.innerHTML = html;
-
-    const backHome = document.getElementById("btn-back-home");
-    if (backHome) backHome.addEventListener("click", () => startNewChat());
   }
 
   function renderSidebar(){
@@ -1027,7 +1301,6 @@ button,input,textarea,select{font:inherit;color:inherit}
       b.setAttribute("aria-pressed", b.dataset.sbFilter === state.sidebarFilter ? "true" : "false");
     });
 
-    // Project chips inside sidebar
     const counts = {};
     convs.forEach(c => {
       const k = c.project_key || "general";
@@ -1035,13 +1308,12 @@ button,input,textarea,select{font:inherit;color:inherit}
     });
     const projBar = document.getElementById("sidebar-proj-pills");
     const activeProjects = projects.filter(p => (counts[p.key] || 0) > 0 || p.key === state.sidebarProject);
-    const pillsHtml =
+    projBar.innerHTML =
       '<button type="button" class="pill" data-sb-proj="all" aria-pressed="' + (state.sidebarProject === "all" ? "true" : "false") + '">Все папки</button>' +
       activeProjects.map(p =>
-        '<button type="button" class="pill" data-sb-proj="' + esc(p.key) + '" aria-pressed="' + (state.sidebarProject === p.key ? "true" : "false") + '">📁 ' +
+        '<button type="button" class="pill" data-sb-proj="' + esc(p.key) + '" aria-pressed="' + (state.sidebarProject === p.key ? "true" : "false") + '">' +
         esc(p.label) + (counts[p.key] ? ' · ' + counts[p.key] : '') + '</button>'
       ).join("");
-    projBar.innerHTML = pillsHtml;
 
     const projNewBtn = document.getElementById("sidebar-new-in-proj");
     if (state.sidebarProject !== "all") {
@@ -1069,7 +1341,7 @@ button,input,textarea,select{font:inherit;color:inherit}
           '<div class="empty"><div>Чаты не загружены</div>' +
           '<button type="button" class="btn primary sm" data-quick-action="refresh_app">Обновить из TG</button></div>';
       } else {
-        listEl.innerHTML = '<div class="empty">По этому фильтру чатов нет</div>';
+        listEl.innerHTML = '<div class="empty">По фильтру чатов нет</div>';
       }
       return;
     }
@@ -1086,16 +1358,16 @@ button,input,textarea,select{font:inherit;color:inherit}
     const hideProj = state.sidebarProject !== "all";
     let html = "";
     if (pinned.length) {
-      html += '<div class="drawer-group-title"><span>📌 Закреплённые</span><span>' + pinned.length + '</span></div>' +
-        '<div class="list-box">' + pinned.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div>';
+      html += '<div class="drawer-group"><div class="drawer-group-title"><span>Закреплённые</span><span>' + pinned.length + '</span></div>' +
+        '<div class="list-box">' + pinned.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div></div>';
     }
     if (active.length) {
-      html += '<div class="drawer-group-title"><span>⚡ В работе и ждут</span><span>' + active.length + '</span></div>' +
-        '<div class="list-box">' + active.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div>';
+      html += '<div class="drawer-group"><div class="drawer-group-title"><span>В работе и ждут</span><span>' + active.length + '</span></div>' +
+        '<div class="list-box">' + active.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div></div>';
     }
     if (history.length) {
-      html += '<div class="drawer-group-title"><span>🕒 История чатов</span><span>' + history.length + '</span></div>' +
-        '<div class="list-box">' + history.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div>';
+      html += '<div class="drawer-group"><div class="drawer-group-title"><span>История</span><span>' + history.length + '</span></div>' +
+        '<div class="list-box">' + history.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div></div>';
     }
     listEl.innerHTML = html;
   }
@@ -1109,9 +1381,9 @@ button,input,textarea,select{font:inherit;color:inherit}
       const k = c.project_key || "general";
       counts[k] = (counts[k] || 0) + 1;
     });
-    const box = document.getElementById("projects-list-box");
-    const folderSvg = '<svg class="proj-ico" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+    const folderSvg = '<svg class="proj-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
     const sorted = projects.slice().sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0));
+    const box = document.getElementById("projects-list-box");
     box.innerHTML = sorted.map(p => {
       const n = counts[p.key] || 0;
       return '<div class="proj-row">' +
@@ -1137,25 +1409,24 @@ button,input,textarea,select{font:inherit;color:inherit}
     document.getElementById("ws-body").textContent = ws.plain;
   }
 
-  function renderTargetBar(){
-    const pill = document.getElementById("compose-target-pill");
-    const resetBtn = document.getElementById("compose-target-reset");
+  function renderComposerTarget(){
+    const pill = document.getElementById("compose-dest-pill");
+    const clearBtn = document.getElementById("compose-dest-clear");
     const input = document.getElementById("chat-input");
+    const folderIco = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
     if (state.activeConvId) {
       const conv = findConv(state.activeConvId);
-      pill.innerHTML = '<span>💬 ' + esc((conv && conv.title) || "Чат") + '</span>';
-      resetBtn.textContent = "＋ Новый";
-      resetBtn.classList.remove("hidden");
-      input.placeholder = "Дописать в этот чат...";
+      pill.innerHTML = '<span>В этот чат: ' + esc((conv && conv.title) || "Чат") + '</span>';
+      clearBtn.classList.remove("hidden");
+      input.placeholder = "Ответить в этот чат…";
     } else if (state.composeProject) {
-      pill.innerHTML = '<span>📁 ' + esc(findProjectLabel(state.composeProject)) + ' · новый чат</span>';
-      resetBtn.textContent = "× Авто";
-      resetBtn.classList.remove("hidden");
-      input.placeholder = "Задача в «" + findProjectLabel(state.composeProject) + "»...";
+      pill.innerHTML = folderIco + '<span>' + esc(findProjectLabel(state.composeProject)) + '</span>';
+      clearBtn.classList.remove("hidden");
+      input.placeholder = "Задача в «" + findProjectLabel(state.composeProject) + "»…";
     } else {
-      pill.innerHTML = '<span>⚡ Авто · Триаж по проектам</span>';
-      resetBtn.classList.add("hidden");
-      input.placeholder = "Написать или продиктовать...";
+      pill.innerHTML = folderIco + '<span>Проект: Авто</span>';
+      clearBtn.classList.add("hidden");
+      input.placeholder = "Спросить Antigravity…";
     }
   }
 
@@ -1225,7 +1496,7 @@ button,input,textarea,select{font:inherit;color:inherit}
       if (vf) vf.textContent = "v" + (d.version || state.version) + " · " + (d.machine || "Bridge");
     }
     renderTopHeader();
-    renderTargetBar();
+    renderComposerTarget();
 
     const homeEl = document.getElementById("home-view");
     const threadEl = document.getElementById("thread-view");
@@ -1265,7 +1536,6 @@ button,input,textarea,select{font:inherit;color:inherit}
     const snap = await decodeUrlSnapshot();
     if (snap) {
       state.data = snap;
-      // Seed seen baseline on first visit so old idle chats aren't all marked unread
       if (Object.keys(state.seen).length === 0) {
         (snap.conversations || []).forEach(c => {
           const k = convKey(c);
@@ -1301,7 +1571,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     const el = document.getElementById("chat-input");
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = Math.min(118, Math.max(24, el.scrollHeight)) + "px";
+    el.style.height = Math.min(126, Math.max(24, el.scrollHeight)) + "px";
     updateSendEnabled();
   }
   function updateSendEnabled(){
@@ -1330,7 +1600,6 @@ button,input,textarea,select{font:inherit;color:inherit}
       autoGrowInput();
     }
 
-    // Optimistic bubble in live active chat
     if (canCallLiveApi() && state.activeConvId) {
       if (!state.activeConvDetail) state.activeConvDetail = { id: state.activeConvId, turns: [] };
       if (!Array.isArray(state.activeConvDetail.turns)) state.activeConvDetail.turns = [];
@@ -1349,7 +1618,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     }
   }
 
-  // Voice dictation button (Web Speech API ru-RU + graceful Telegram iOS hint)
+  // Voice dictation button (Web Speech API ru-RU + clean keyboard dictation hint on iOS)
   let speechRec = null;
   function toggleVoiceDictation(){
     const btn = document.getElementById("btn-mic");
@@ -1357,7 +1626,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       input.focus();
-      showToast("Используй 🎙 на клавиатуре для голосового ввода");
+      showToast("Нажми 🎙 на клавиатуре телефона");
       return;
     }
     if (state.recording && speechRec) {
@@ -1376,7 +1645,7 @@ button,input,textarea,select{font:inherit;color:inherit}
         state.recording = true;
         btn.classList.add("recording");
         haptic("impact");
-        showToast("Слушаю...");
+        showToast("Слушаю…");
       };
       speechRec.onresult = ev => {
         let transcript = "";
@@ -1388,7 +1657,7 @@ button,input,textarea,select{font:inherit;color:inherit}
         state.recording = false;
         btn.classList.remove("recording");
         input.focus();
-        showToast("Голосовой ввод недоступен — диктуй с клавиатуры");
+        showToast("Нажми 🎙 на клавиатуре телефона");
       };
       speechRec.onend = () => {
         state.recording = false;
@@ -1399,19 +1668,20 @@ button,input,textarea,select{font:inherit;color:inherit}
       state.recording = false;
       btn.classList.remove("recording");
       input.focus();
-      showToast("Используй 🎙 на клавиатуре для голосового ввода");
+      showToast("Нажми 🎙 на клавиатуре телефона");
     }
   }
 
-  // Left-edge swipe right to open sidebar; swipe left inside sidebar to close
-  let touchStartX = 0, touchStartY = 0, touchEdge = false, touchInSidebar = false;
+  // One-handed ChatGPT/Claude swipe right from canvas (avoids iOS 0..24px edge-back clash!)
+  let touchStartX = 0, touchStartY = 0, touchCanOpen = false, touchInSidebar = false;
   document.addEventListener("touchstart", e => {
     if (!e.touches || e.touches.length !== 1) return;
     const t = e.touches[0];
     touchStartX = t.clientX;
     touchStartY = t.clientY;
-    touchEdge = !anyDialogOpen() && touchStartX <= 36;
-    touchInSidebar = Boolean(sidebarDialog && sidebarDialog.open);
+    const inHScroll = Boolean(e.target && e.target.closest && e.target.closest(".h-scroll"));
+    touchCanOpen = !anyDialogOpen() && !inHScroll && touchStartX >= 22 && touchStartX <= (window.innerWidth * 0.72);
+    touchInSidebar = Boolean(sidebarDialog && sidebarDialog.open && !inHScroll);
   }, { passive: true, signal: ac.signal });
 
   document.addEventListener("touchend", e => {
@@ -1419,23 +1689,26 @@ button,input,textarea,select{font:inherit;color:inherit}
     const t = e.changedTouches[0];
     const dx = t.clientX - touchStartX;
     const dy = t.clientY - touchStartY;
-    if (Math.abs(dx) < 52 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
-    if (touchEdge && dx > 52) {
+    if (Math.abs(dx) < 58 || Math.abs(dx) < Math.abs(dy) * 1.65) {
+      touchCanOpen = false;
+      touchInSidebar = false;
+      return;
+    }
+    if (touchCanOpen && dx > 58) {
       haptic("select");
       openDialog(sidebarDialog);
-    } else if (touchInSidebar && dx < -52) {
+    } else if (touchInSidebar && dx < -58) {
       haptic("select");
       closeAllDialogs(null);
     }
-    touchEdge = false;
+    touchCanOpen = false;
     touchInSidebar = false;
   }, { passive: true, signal: ac.signal });
 
-  // Button bindings
+  // Navigation & controls
   document.getElementById("btn-sidebar").addEventListener("click", () => { haptic("select"); openDialog(sidebarDialog); }, sig);
   document.getElementById("nav-chats").addEventListener("click", () => { haptic("select"); openDialog(sidebarDialog); }, sig);
   document.getElementById("nav-projects").addEventListener("click", () => { haptic("select"); openDialog(sheetProjects); }, sig);
-  document.getElementById("btn-pick-project").addEventListener("click", () => { haptic("select"); openDialog(sheetProjects); }, sig);
   document.getElementById("nav-work").addEventListener("click", () => { haptic("select"); openDialog(sheetWork); }, sig);
   document.getElementById("nav-settings").addEventListener("click", () => { haptic("select"); openDialog(sheetSettings); }, sig);
   document.getElementById("top-center-btn").addEventListener("click", () => {
@@ -1444,25 +1717,25 @@ button,input,textarea,select{font:inherit;color:inherit}
     else openDialog(sheetProjects);
   }, sig);
 
-  document.getElementById("btn-new-chat").addEventListener("click", () => { haptic("select"); startNewChat(""); }, sig);
-  document.getElementById("sidebar-new-chat").addEventListener("click", () => { haptic("select"); startNewChat(""); }, sig);
+  document.getElementById("btn-new-chat").addEventListener("click", () => { haptic("select"); startNewChat("", false); }, sig);
+  document.getElementById("sidebar-new-chat").addEventListener("click", () => { haptic("select"); startNewChat("", false); }, sig);
   document.getElementById("sidebar-new-in-proj").addEventListener("click", () => {
     haptic("select");
-    startNewChat(state.sidebarProject === "all" ? "" : state.sidebarProject);
+    startNewChat(state.sidebarProject === "all" ? "" : state.sidebarProject, false);
   }, sig);
   document.getElementById("sidebar-close").addEventListener("click", () => closeAllDialogs(null), sig);
   document.getElementById("projects-close").addEventListener("click", () => closeAllDialogs(null), sig);
   document.getElementById("work-close").addEventListener("click", () => closeAllDialogs(null), sig);
   document.getElementById("settings-close").addEventListener("click", () => closeAllDialogs(null), sig);
 
-  document.getElementById("compose-target-pill").addEventListener("click", () => {
+  document.getElementById("compose-dest-pill").addEventListener("click", () => {
     haptic("select");
     if (state.activeConvId) openDialog(sidebarDialog);
     else openDialog(sheetProjects);
   }, sig);
-  document.getElementById("compose-target-reset").addEventListener("click", () => {
+  document.getElementById("compose-dest-clear").addEventListener("click", () => {
     haptic("select");
-    startNewChat("");
+    startNewChat("", false);
   }, sig);
 
   document.getElementById("btn-refresh").addEventListener("click", async () => {
@@ -1472,8 +1745,8 @@ button,input,textarea,select{font:inherit;color:inherit}
     } else {
       try {
         await sendViaTelegramOrApi({ action: "refresh_app" });
-        showToast("Обновляю снимок в Telegram...");
-      } catch(err){
+        showToast("Обновляю снимок в Telegram…");
+      } catch(_){
         refreshState(false);
       }
     }
@@ -1490,6 +1763,8 @@ button,input,textarea,select{font:inherit;color:inherit}
 
   const chatInput = document.getElementById("chat-input");
   chatInput.addEventListener("input", autoGrowInput, sig);
+  chatInput.addEventListener("focus", () => { setTimeout(syncViewportHeight, 120); }, sig);
+  chatInput.addEventListener("blur", () => { setTimeout(syncViewportHeight, 120); }, sig);
   chatInput.addEventListener("keydown", e => {
     const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
     if (e.key === "Enter" && !e.shiftKey && !isTouch) {
@@ -1511,13 +1786,11 @@ button,input,textarea,select{font:inherit;color:inherit}
     showToast(ok ? "Статус скопирован" : "Не удалось скопировать");
   }, sig);
 
-  // Delegated clicks for chats, filters, projects, quick actions, and thread buttons
+  // Delegated interactions
   document.addEventListener("click", async e => {
     const openConvBtn = e.target.closest("[data-open-conv]");
-    if (openConvBtn) {
-      openConversation(openConvBtn.dataset.openConv);
-      return;
-    }
+    if (openConvBtn) { openConversation(openConvBtn.dataset.openConv); return; }
+
     const sbFilter = e.target.closest("[data-sb-filter]");
     if (sbFilter) {
       haptic("select");
@@ -1544,7 +1817,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     const compProj = e.target.closest("[data-compose-proj]");
     if (compProj) {
       haptic("select");
-      startNewChat(compProj.dataset.composeProj);
+      startNewChat(compProj.dataset.composeProj, false);
       return;
     }
     const filtProj = e.target.closest("[data-filter-proj]");
@@ -1563,6 +1836,7 @@ button,input,textarea,select{font:inherit;color:inherit}
       if (target === "work") openDialog(sheetWork);
       else if (target === "projects") openDialog(sheetProjects);
       else if (target === "settings") openDialog(sheetSettings);
+      else if (target === "chats") openDialog(sidebarDialog);
       return;
     }
     const copyReplyBtn = e.target.closest("[data-copy-reply]");
@@ -1581,10 +1855,8 @@ button,input,textarea,select{font:inherit;color:inherit}
       return;
     }
     const confirmBtn = e.target.closest("[data-confirm-reply]");
-    if (confirmBtn) {
-      submitComposer(confirmBtn.dataset.confirmReply);
-      return;
-    }
+    if (confirmBtn) { submitComposer(confirmBtn.dataset.confirmReply); return; }
+
     const qaBtn = e.target.closest("[data-quick-action]");
     if (qaBtn) {
       const action = qaBtn.dataset.quickAction;
@@ -1597,7 +1869,7 @@ button,input,textarea,select{font:inherit;color:inherit}
     }
   }, sig);
 
-  // Settings controls
+  // Settings bindings
   function bindSeg(id){
     const el = document.getElementById(id);
     if (!el) return;
@@ -1693,7 +1965,7 @@ button,input,textarea,select{font:inherit;color:inherit}
       document.getElementById("search-input").focus();
     } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyO") {
       e.preventDefault();
-      startNewChat("");
+      startNewChat("", true);
     }
   }, sig);
 
@@ -1709,9 +1981,14 @@ button,input,textarea,select{font:inherit;color:inherit}
   });
 
   if (tg) {
-    try { tg.ready(); if (typeof tg.expand === "function") tg.expand(); } catch(_){}
+    try {
+      tg.ready();
+      if (typeof tg.expand === "function") tg.expand();
+      if (typeof tg.disableVerticalSwipes === "function") tg.disableVerticalSwipes();
+    } catch(_){}
   }
   applyTheme(state.theme);
+  syncViewportHeight();
   refreshState(false);
 })();</script>
 </body>
