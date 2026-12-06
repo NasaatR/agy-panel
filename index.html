@@ -413,7 +413,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 .range{accent-color:var(--fg);cursor:pointer}
 
 .toast{
-  position:fixed;bottom:calc(146px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
+  position:fixed;top:calc(58px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);
   z-index:90;background:var(--elevated);color:var(--fg);border:1px solid var(--border-strong);
   border-radius:999px;padding:8px 16px;font-size:13px;font-weight:500;display:none;
   max-width:88vw;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.38);
@@ -1416,7 +1416,8 @@ button,input,textarea,select{font:inherit;color:inherit}
     const folderIco = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
     if (state.activeConvId) {
       const conv = findConv(state.activeConvId);
-      pill.innerHTML = '<span>В этот чат: ' + esc((conv && conv.title) || "Чат") + '</span>';
+      const chatIco = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>';
+      pill.innerHTML = chatIco + '<span>' + esc((conv && conv.title) || "Чат") + '</span>';
       clearBtn.classList.remove("hidden");
       input.placeholder = "Ответить в этот чат…";
     } else if (state.composeProject) {
