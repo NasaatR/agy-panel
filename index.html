@@ -994,6 +994,14 @@ a:hover{text-decoration-color:var(--fg)}
 
   const initialQuery = new URLSearchParams(window.location.search || "");
   const initialConvParam = (initialQuery.get("conv") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "").trim();
+  if (initialQuery.has("t")) {
+    try {
+      const cleanedQuery = new URLSearchParams(window.location.search || "");
+      cleanedQuery.delete("t");
+      const qs = cleanedQuery.toString();
+      history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
+    } catch(_){}
+  }
 
   const state = {
     mode: boot.localToken ? "live" : "snapshot",
@@ -1232,12 +1240,26 @@ a:hover{text-decoration-color:var(--fg)}
   }
 
   async function loadMediaBlobUrl(url){
-    if (state.mediaBlobUrls.has(url)) return state.mediaBlobUrls.get(url);
+    if (typeof url !== "string" || !url.startsWith("/api/media")) {
+      throw new Error("Blocked media URL");
+    }
+    if (state.mediaBlobUrls.has(url)) {
+      const cached = state.mediaBlobUrls.get(url);
+      state.mediaBlobUrls.delete(url);
+      state.mediaBlobUrls.set(url, cached);
+      return cached;
+    }
     const resp = await fetch(url, { headers: buildAuthHeaders(), signal: ac.signal });
     if (!resp.ok) throw new Error("Media HTTP " + resp.status);
     const blob = await resp.blob();
     const objUrl = URL.createObjectURL(blob);
     state.mediaBlobUrls.set(url, objUrl);
+    while (state.mediaBlobUrls.size > 32) {
+      const oldestKey = state.mediaBlobUrls.keys().next().value;
+      const oldestUrl = state.mediaBlobUrls.get(oldestKey);
+      state.mediaBlobUrls.delete(oldestKey);
+      try { URL.revokeObjectURL(oldestUrl); } catch(_){}
+    }
     return objUrl;
   }
 
@@ -1261,7 +1283,7 @@ a:hover{text-decoration-color:var(--fg)}
 
   // ---- Safe Zero-Dependency Rich Markdown Renderer ----
   function formatInlineMd(rawText){
-    let s = esc(rawText);
+    let s = esc(String(rawText || "").replace(/\x00/g, ""));
     const stash = [];
     const put = (htmlFrag) => {
       const idx = stash.length;
@@ -1289,7 +1311,7 @@ a:hover{text-decoration-color:var(--fg)}
   }
 
   function renderMarkdown(md, codeSink){
-    const text = String(md || "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
+    const text = String(md || "").replace(/\x00/g, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
     if (!text) return "";
     const blocks = [];
     const fenced = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n?([\s\S]*?)```/g, (_, lang, body) => {
@@ -2221,32 +2243,50 @@ a:hover{text-decoration-color:var(--fg)}
 
   // ---- Real-Time Server-Sent Events via authenticated fetch ReadableStream ----
   let sseRunning = false;
+  function sleepAbortable(ms){
+    return new Promise(resolve => {
+      if (ac.signal.aborted) { resolve(); return; }
+      const onAbort = () => { clearTimeout(tm); resolve(); };
+      const tm = setTimeout(() => { ac.signal.removeEventListener("abort", onAbort); resolve(); }, ms);
+      ac.signal.addEventListener("abort", onAbort, { once: true });
+    });
+  }
   async function connectLiveStream(){
     if (!canCallLiveApi() || sseRunning) return;
     sseRunning = true;
     let retryMs = 1500;
     while (!ac.signal.aborted) {
+      let reader = null;
       try {
         const resp = await fetch("/api/events", {
           headers: buildAuthHeaders({"Accept": "text/event-stream"}),
           signal: ac.signal
         });
+        if (resp.status === 401 || resp.status === 403) {
+          state.sseConnected = false;
+          state.authDenied = true;
+          render();
+          break;
+        }
         if (!resp.ok || !resp.body) throw new Error("SSE " + resp.status);
         state.sseConnected = true;
         retryMs = 1500;
         renderTopHeader();
 
-        const reader = resp.body.getReader();
+        reader = resp.body.getReader();
         const decoder = new TextDecoder();
         let buf = "";
         while (!ac.signal.aborted) {
           const { value, done } = await reader.read();
           if (done) break;
           buf += decoder.decode(value, { stream: true });
-          const frames = buf.split("\n\n");
+          if (buf.length > 524288) {
+            buf = buf.slice(-65536);
+          }
+          const frames = buf.split(/\r?\n\r?\n/);
           buf = frames.pop() || "";
           for (const frame of frames) {
-            const dataLine = frame.split("\n").find(l => l.startsWith("data:"));
+            const dataLine = frame.split(/\r?\n/).find(l => l.startsWith("data:"));
             if (!dataLine) continue;
             try {
               const evt = JSON.parse(dataLine.slice(5).trim());
@@ -2269,9 +2309,13 @@ a:hover{text-decoration-color:var(--fg)}
       } catch(_){
         state.sseConnected = false;
         renderTopHeader();
+      } finally {
+        if (reader) {
+          try { await reader.cancel(); } catch(_){}
+        }
       }
-      if (ac.signal.aborted) break;
-      await new Promise(r => setTimeout(r, retryMs));
+      if (ac.signal.aborted || state.authDenied) break;
+      await sleepAbortable(retryMs);
       retryMs = Math.min(12000, retryMs * 1.6);
     }
     sseRunning = false;
@@ -2783,8 +2827,13 @@ a:hover{text-decoration-color:var(--fg)}
   }, sig);
 
   window.addEventListener("pagehide", () => {
-    if (pollTimer) clearInterval(pollTimer);
-    if (tickTimer) clearInterval(tickTimer);
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+    clearTimeout(showToast._tm);
+    clearTimeout(bannerTimer);
+    if (inTelegram && tg && typeof tg.offEvent === "function") {
+      try { tg.offEvent("viewportChanged", syncViewportHeight); } catch(_){}
+    }
     revokeAllMediaBlobs();
     ac.abort();
   });
