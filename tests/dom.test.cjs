@@ -246,7 +246,9 @@ scenario('Untrusted markup, invalid media and message counts cannot inject HTML'
     window.host.details.clip={id:'clip',total_turns:text,turns:[{role:'assistant',text,media:[{url:'https://example.test/a'},{url:'/api/media?id=q&other=y'}]}]};
   });
   await chat(p,'clip');
+  await p.waitForSelector('#thread-messages strong');
   assert.equal(await p.locator('#thread-view img,#thread-view [onerror],#thread-view a[href^="javascript:"]').count(),0);
+  assert.equal(await p.evaluate(()=>window.unsafe),undefined);
   assert.match(await p.textContent('#thread-messages'),/onerror/);
   assert.equal((await state(p)).hits.filter(h=>h.path.includes('media')).length,0);
 });
