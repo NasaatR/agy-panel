@@ -1,0 +1,22 @@
+{
+  "name": "agy-panel",
+  "private": true,
+  "version": "3.1.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "lint": "eslint src scripts tests eslint.config.cjs --max-warnings=0",
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.cjs",
+    "test": "node --test tests/*.test.cjs",
+    "verify": "npm run build && npm run lint && npm run typecheck && npm test"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "globals": "16.4.0",
+    "playwright-core": "1.62.1",
+    "typescript": "5.9.3"
+  }
+}

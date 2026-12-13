@@ -2,11 +2,13 @@
 <html lang="ru" data-theme="dark">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n/1T9d7vNEwsFtWJJYrnqkNi2zQ1xcSYmRQvQrcPM5s=' https://telegram.org/js/telegram-web-app.js; connect-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23161616'/%3E%3Cg fill='none' stroke='%23F0F0F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3Crect x='4.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
 <title>Antigravity</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script referrerpolicy="no-referrer" src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>:root{
   color-scheme:dark light;
   --app-h:100dvh;
@@ -28,6 +30,7 @@ html[data-theme="light"]{
   --border:#E3E3E3;--border-strong:#B5B5B5;
   --fg:#111111;--muted:#5C5C5C;--subtle:#808080;
   --primary-bg:#141414;--primary-fg:#F6F6F6;--primary-hover:#2B2B2B;
+  --ok:#16A34A;--warn:#D97706;--err:#DC2626;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{
@@ -560,6 +563,241 @@ a:hover{text-decoration-color:var(--fg)}
 .empty{padding:26px 14px;text-align:center;color:var(--muted);font-size:14px;display:flex;flex-direction:column;align-items:center;gap:12px}
 .lock-screen{padding:48px 20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px;color:var(--muted)}
 .hidden{display:none!important}
+:root{accent-color:var(--fg);caret-color:var(--fg)}
+::selection{background:var(--fg);color:var(--bg)}
+.dot.warn{border-radius:2px;transform:rotate(45deg);background:var(--warn)}
+.dot.err{border-radius:1px;background:var(--err)}
+button,input,textarea{touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
+.icon-btn,.send-btn,.mic-btn,.lightbox-bar button{min-width:44px;min-height:44px}
+.proj-main,.proj-row .pill,.drawer-head button,.sheet-head button,.seg button{min-height:44px}
+.proj-name{min-width:0}
+.switch::before{content:"";position:absolute;inset:-10px -2px}
+.search-input,input[type=number]{font-size:16px}
+.chat-input{max-height:min(132px,22dvh);overscroll-behavior:contain}
+.chat-canvas,.drawer-body,.sheet-body{overscroll-behavior-y:contain;overflow-anchor:auto}
+.sheet,.drawer{transition:transform .19s var(--ease)}
+.sheet.dragging{transition:none;animation:none}
+.sheet-body{padding-bottom:max(16px,env(safe-area-inset-bottom,0px))}
+.lightbox-stage{min-height:0;max-width:100%;overflow:auto;overscroll-behavior:contain;border-radius:12px}
+.lightbox-stage img{display:block;cursor:zoom-in}
+.lightbox-stage.zoomed img{width:190vw;max-width:none;max-height:none;cursor:zoom-out}
+.lightbox-bar .lightbox-cap{flex:1;min-width:0}
+.lightbox-bar{padding-top:env(safe-area-inset-top,0px);gap:6px}
+.lightbox-bar button{flex:none}
+.composer-pill:focus-within{box-shadow:0 0 0 2px var(--card)}
+.composer-pill[aria-busy=true] .send-btn{opacity:.45}
+@media (max-height:550px){.bottom-nav{display:none}.bottom-dock{padding-bottom:6px}.composer-pill{gap:2px}}
+@media (prefers-reduced-motion:no-preference){
+  dialog[open]::backdrop{animation:appear .17s ease-out}
+  .lightbox-img,.toast.show,.msg-row:last-child{animation:appear .16s ease-out}
+  .chat-row,.action-chip,.proj-main,.send-btn,.pill{transition:background-color .15s,opacity .15s,transform .15s var(--ease)}
+  .chat-row:active,.proj-main:active,.pill:active{transform:scale(.982)}
+  @keyframes appear{from{opacity:0}to{opacity:1}}
+}
+@media (prefers-reduced-motion:reduce){
+  *::before,*::after,dialog::backdrop{animation:none!important;transition:none!important}
+  button:active{transform:none!important}
+}
+
+/* Pages and WebView layout */
+:root{
+  --safe-t:max(env(safe-area-inset-top,0px),var(--inset-top,0px));
+  --safe-b:max(env(safe-area-inset-bottom,0px),var(--inset-bottom,0px));
+  --safe-l:max(env(safe-area-inset-left,0px),var(--inset-left,0px));
+  --safe-r:max(env(safe-area-inset-right,0px),var(--inset-right,0px));
+  --subtle:#999;--surface:#191919;--border:#2b2b2b;
+  --folder-a:#beabff;--folder-b:#82baff;--folder-c:#f49ccc;--folder-d:#ffab83;
+  --folder-e:#66daca;--folder-f:#e3c984;--folder-g:#94cbff;
+  -webkit-text-size-adjust:100%;
+}
+html[data-theme=light]{
+  --subtle:#666;--folder-a:#6535a8;--folder-b:#1856a4;--folder-c:#a02066;
+  --folder-d:#9b4013;--folder-e:#07685d;--folder-f:#775600;--folder-g:#115d89;
+}
+[hidden]{display:none!important}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%);white-space:nowrap}
+:is(button,input,textarea,summary){min-width:44px;min-height:44px;overflow-wrap:anywhere}
+button.btn,button.pill,button.icon-btn,button.comp-btn,button.send-btn,button.action-chip,button.switch,
+button.dest-pill,button.dest-clear,button.code-copy-btn,button.live-banner-open,button.jump-bottom,.btn.sm{min-height:44px;min-width:44px}
+button,input,textarea,summary{touch-action:manipulation}
+input,textarea,.num-input,.search-input{font-size:16px}
+button{transition:background .16s ease,transform .16s var(--ease),color .16s ease}
+button:active:not(:disabled,.jump-bottom){transform:scale(.976)}
+button:focus-visible,input:focus-visible,summary:focus-visible{outline-offset:-3px}
+svg{flex:none}
+.shell{padding:var(--safe-t) var(--safe-r) 0 var(--safe-l)}
+.topbar{height:58px;gap:4px;padding-inline:9px}
+.top-title{font-size:17px;font-weight:650;letter-spacing:-.025em}
+.top-center{padding-inline:3px;align-items:flex-start;text-align:left;gap:1px}
+.top-sub{min-width:0}
+#btn-new-chat{border-radius:50%;background:var(--card)}
+#btn-refresh{color:var(--muted)}
+#btn-refresh[aria-busy=true] svg{animation:rotate .75s linear infinite}
+@keyframes rotate{to{transform:rotate(360deg)}}
+.connection-note{flex:none;display:flex;align-items:center;padding:0 12px;gap:6px;min-height:44px;background:var(--surface);font-size:13px;justify-content:space-between}
+.connection-note button{flex:none;text-decoration:underline;text-underline-offset:3px;color:var(--fg)}
+#pull-hint{position:absolute;z-index:4;top:3px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--card);border-radius:20px;font-size:13px;padding:8px 14px;box-shadow:0 4px 12px #0002;pointer-events:none}
+.chat-canvas{padding:6px 14px 18px;transition:transform .2s var(--ease);touch-action:auto}
+.chat-canvas.pulling{transition:none}
+.home-view{min-height:0;justify-content:flex-start;gap:6px;padding-top:0}
+.quick-tools,.focus-search{display:flex;align-items:center;gap:8px}
+.focus-search{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:13px;padding:0 13px;color:var(--muted);font-size:15px;cursor:text}
+.focus-search kbd{margin-left:auto;font:12px var(--mono);border:1px solid var(--border-strong);padding:2px 6px;border-radius:6px}
+.quick-tools .pill{border-radius:13px;padding:0 14px;gap:8px;color:var(--fg);font-size:14px}
+.home-status-line{display:grid;grid-template-columns:repeat(4,auto);gap:4px;padding:0;cursor:default;border:0}
+.home-status-line,.home-status-line:hover,.home-status-line:active{background:none}
+.home-filter{border:0;position:relative;isolation:isolate;border-radius:24px;padding:0 6px;font-size:13px;white-space:nowrap;color:var(--muted);background:none;cursor:pointer;font-weight:520}
+.home-filter::before{content:"";position:absolute;inset:5px 0;background:var(--surface);border-radius:22px;z-index:-1}
+.home-filter[aria-pressed=true]{color:var(--primary-fg);font-weight:620}
+.home-filter[aria-pressed=true]::before{background:var(--primary-bg)}
+.home-filter span{font-size:12px;font-variant-numeric:tabular-nums;margin-left:2px}
+.home-filter[aria-pressed=false].running span{color:var(--ok)}
+.home-filter[aria-pressed=false].waiting span{color:var(--warn)}
+.home-filter[aria-pressed=false].error span{color:var(--err)}
+.section-head{padding:0 2px;margin-top:-5px;color:var(--fg);font-size:15px;letter-spacing:-.01em;text-transform:none}
+.link-btn{font-size:13px}
+.list-box{background:none;border:0;display:grid;gap:8px;grid-template-columns:minmax(0,1fr)}
+.chat-row,.chat-row:first-child,.chat-row:last-child,.chat-row:only-child{
+  padding:12px 14px;border:1px solid var(--border);border-radius:16px;background:var(--surface);line-height:1.28;min-width:0
+}
+.chat-row:is(.active-row,:active){background:var(--card);border-color:var(--border-strong)}
+.row-main{gap:5px}
+.row-top{gap:7px}
+.row-title{font-size:16px;font-weight:610;letter-spacing:-.014em}
+.row-time{max-width:29%;text-overflow:ellipsis;overflow:hidden;flex:none;margin-left:auto}
+.row-sub{font-size:14px;color:var(--muted)}
+.row-meta,.folder-tag,.status-tag,.rank{display:flex;align-items:center;gap:6px;min-width:0}
+.row-meta{margin-top:4px}
+.pin{color:var(--muted)}
+.folder-tag,.rank,.status-tag{white-space:nowrap;font-size:12px;font-weight:550;line-height:1.3}
+.folder-tag span,.pill-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tone-0{--tone:var(--folder-a)}.tone-1{--tone:var(--folder-b)}.tone-2{--tone:var(--folder-c)}
+.tone-3{--tone:var(--folder-d)}.tone-4{--tone:var(--folder-e)}.tone-5{--tone:var(--folder-f)}.tone-6{--tone:var(--folder-g)}
+.folder-tag,.proj-tint .proj-ico{color:var(--tone)}
+.folder-swatch{background:var(--tone);height:8px;width:8px;flex:none;border-radius:50%}
+.status-tag{flex:none;margin-left:auto;background:var(--card);color:var(--fg);padding:4px 9px;border-radius:14px}
+.status-tag.running,.status-tag.done{--accent:var(--ok)}
+.status-tag.error{--accent:var(--err)}.status-tag.waiting{--accent:var(--warn)}
+.status-tag{background:color-mix(in srgb,var(--accent,var(--muted)) 13%,var(--surface))}
+.status-tag.done .dot{height:6px;width:10px;transform:rotate(-45deg);border-radius:0;background:transparent;clip-path:polygon(0 0,22% 0,22% 65%,100% 65%,100% 100%,0 100%);background:var(--ok)}
+.rank{color:var(--folder-f);flex:none;font-size:11.5px}
+.rank.low{color:var(--folder-b)}.rank.urgent{color:var(--folder-c)}.rank.normal{color:var(--folder-a)}
+[data-compact=true] .chat-row{padding:9px 12px}
+[data-compact=true] .list-box{gap:5px}
+[data-compact=true] .row-main{gap:2px}
+[data-compact=true] .row-sub{display:none}
+[data-compact=true] .row-meta{margin-top:2px}
+.empty{padding:35px 20px;line-height:1.5;overflow-wrap:anywhere;background:var(--surface);border-radius:16px}
+.empty strong{color:var(--fg);font-size:17px}
+.bottom-dock{padding:8px 12px calc(5px + var(--safe-b));gap:5px}
+.composer-pill{padding:2px 6px 5px 11px;gap:0}
+.chat-input{min-height:44px;padding:10px 4px 6px;line-height:23px}
+.composer-right{flex:none;gap:2px}
+.send-btn,.comp-btn{width:44px;height:44px}
+.send-btn:disabled{background:var(--elevated);color:var(--muted);opacity:1}
+.dest-pill{background:none;border:0;padding:0 5px;flex:0 1 auto}
+.dest-clear{color:var(--muted)}
+.composer-left{gap:0}
+.bnav-btn{height:50px;gap:3px}
+.bnav-badge{right:calc(50% - 25px);top:1px}
+.drawer{width:min(410px,95vw);padding:var(--safe-t) var(--safe-r) 0 var(--safe-l)}
+.drawer-foot{padding-bottom:calc(8px + var(--safe-b))}
+.drawer-foot .btn{padding-inline:4px}
+.drawer-head{padding:8px 10px 5px;gap:5px}
+.drawer-filters{padding:0 10px 8px;gap:6px;flex:0 1 auto;min-height:0;max-height:37%;overflow-y:auto;overscroll-behavior:contain}
+.drawer-filters .h-scroll{overflow:visible;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;touch-action:pan-y}
+.drawer-filters .pill{justify-content:center;padding:0 4px;min-width:44px;font-size:12.5px}
+#sidebar-proj-pills{display:flex;flex-wrap:wrap}
+#sidebar-proj-pills .pill{padding-inline:10px;max-width:100%}
+.drawer-body{min-height:70px;padding-inline:10px}
+.drawer .chat-row{padding:10px 11px}
+.drawer-group-title{color:var(--muted);letter-spacing:.015em;text-transform:none;font-size:13px}
+.drawer-foot .foot-meta{overflow-wrap:anywhere;gap:10px}
+.foot-meta span:last-child{flex:none}
+.sheet-dialog{padding:var(--safe-t) var(--safe-r) 0 var(--safe-l)}
+.sheet{max-width:100%;height:min(91%,calc(var(--app-h) - 25px));border-radius:24px 24px 0 0}
+.sheet-head>*{min-width:0;overflow-wrap:anywhere}
+.sheet-drag-zone{padding:8px 12px 7px 16px}
+.sheet-handle{margin-bottom:4px}
+.sheet-body{padding:10px 14px calc(14px + var(--safe-b));touch-action:auto;scroll-padding-bottom:16px}
+.sheet-foot{padding:8px 14px calc(10px + var(--safe-b))}
+#project-search{position:sticky;top:0;z-index:1;margin-bottom:10px;padding-left:14px;border-radius:13px}
+.proj-row{padding-block:5px}
+.proj-tint{display:flex;flex:none}
+.muted{color:var(--muted);font-size:13px}
+#ws-body,.typing-row,.thread-meta-pill,.dispatch-child-btn,.bubble-user,.prose-assistant,.thread-view{min-width:0;overflow-wrap:anywhere;max-width:100%}
+.row-tag{max-width:45%;overflow:hidden;text-overflow:ellipsis}
+.code-card-head span{min-width:0;text-overflow:ellipsis;overflow:hidden}
+.code-copy-btn{flex:none}
+.table-wrap,pre{overscroll-behavior-x:contain;touch-action:auto}
+.msg-actions{flex-wrap:wrap}
+.settings-label{display:flex;justify-content:space-between;align-items:center;min-height:38px;gap:8px}
+#panel-settings .sheet-body{padding-top:0}
+#panel-settings .card{padding:3px 12px}
+#appearance-preview .chat-row{background:var(--card);padding-inline:11px}
+#appearance-preview .row-sub{font-size:var(--reader-size)}
+#appearance-preview .row-title{font-size:15px}
+.setting-row{padding:7px 0;gap:6px}
+.setting-info{flex:1 1 130px}
+.setting-ctrl{width:100%;flex-wrap:nowrap}
+.setting-ctrl .range{flex:1;min-width:44px;width:100%;margin:0}
+.num-input{min-width:65px}
+.reset-number{font-size:19px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%;margin:3px 0;gap:2px;border-radius:13px}
+.seg button{font-size:13px;padding-inline:2px;min-width:44px}
+.switch,.switch[aria-checked=true]{height:44px;background:transparent;border:0}
+.switch::before{inset:9px 0;background:var(--border-strong);border-radius:20px}
+.switch::after{top:12px;left:3px;background:var(--fg)}
+.switch[aria-checked=true]::before{background:var(--primary-bg)}
+.transfer-actions,.confirm-sheet .sheet-foot{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.transfer-actions .btn{padding-inline:4px;font-size:13px}
+#transfer-box{margin-block:12px;font-size:13px}
+#transfer-text{width:100%;padding:10px;color:var(--fg);background:var(--card);border:1px solid var(--border-strong);border-radius:12px;margin:6px 0;resize:vertical}
+#settings-note:empty{display:none}
+#settings-note,.shortcuts{color:var(--muted);font-size:13px}
+.confirm-sheet{height:auto}
+.confirm-sheet h2{margin:8px 0}
+.lightbox-dialog{padding:var(--safe-t) calc(10px + var(--safe-r)) var(--safe-b) calc(10px + var(--safe-l))}
+.lightbox-bar{padding-top:0}
+.lightbox-stage{touch-action:pan-x pan-y pinch-zoom}
+.lightbox-stage:not(.zoomed){touch-action:pan-y pinch-zoom}
+.lightbox-stage img{min-height:44px;min-width:44px}
+.live-banner:not(.show),.jump-bottom:not(.show){visibility:hidden}
+.live-banner,.toast{top:calc(58px + var(--safe-t))}
+.live-banner{width:min(96vw,460px)}
+.live-banner-body span{max-width:100%}
+.toast{overflow-wrap:anywhere;pointer-events:none}
+@media(min-width:660px){
+  .home-view .list-box{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .home-view .empty{grid-column:1/-1}
+  .home-filter{font-size:14px}
+  .setting-row:has(.seg) .seg{width:55%}
+}
+@media(max-width:500px){kbd{display:none}}
+@media(max-width:380px){
+  .chat-canvas{padding-inline:11px}
+  .home-filter{font-size:12px;padding-inline:3px}
+  .home-filter span{margin-left:0}
+  .chat-row,.chat-row:first-child,.chat-row:last-child{padding-inline:11px}
+  .row-meta,.folder-tag,.status-tag{gap:4px}
+  .status-tag,.folder-tag{font-size:11.5px}
+  .sheet-body{padding-inline:11px}
+  .topbar{padding:0 5px;gap:2px}
+}
+@media(max-width:335px){.home-filter span{display:none}.seg button{font-size:12px}}
+.short .drawer-foot,.short .bottom-nav{display:none}
+.short .drawer-filters{max-height:31%}
+.short .topbar{height:46px}
+.short .sheet{height:96%}
+.short .confirm-sheet{height:auto}
+.short .sheet-head{min-height:44px}
+.short .sheet-drag-zone{padding-block:3px}
+.short .sheet-foot{padding-top:4px}
+.short .bottom-dock{padding-block:3px calc(3px + var(--safe-b))}
+@media(prefers-reduced-motion:reduce){
+  button:active:not(.jump-bottom){transform:none!important}
+}
 </style>
 </head>
 <body>
@@ -591,42 +829,25 @@ a:hover{text-decoration-color:var(--fg)}
     </div>
   </header>
 
+  <div class="connection-note hidden" id="connection-note" role="status"><span id="connection-message"></span><button class="link-btn" id="retry">Повторить</button></div>
   <div class="chat-canvas-wrap">
+    <div id="pull-hint" class="hidden" role="status">Обновить</div>
     <main class="chat-canvas" id="chat-canvas">
       <section class="home-view" id="home-view">
-        <div class="home-hero">
-          <div class="home-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/></svg>
-          </div>
-          <div class="home-title">Чем займёмся?</div>
-          <button type="button" class="home-status-line" id="home-status-line" data-open-sidebar-filter="all">Antigravity</button>
+        <div class="quick-tools">
+          <button type="button" class="focus-search" id="focus-search" aria-label="Поиск по чатам и проектам">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+            <span>Поиск чатов</span><kbd>Ctrl K</kbd>
+          </button>
+          <button type="button" class="pill" data-open-sheet="projects"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Проекты</button>
         </div>
-
+        <div class="home-status-line" id="home-status-line" role="group" aria-label="Быстрые фильтры"></div>
         <div class="home-section" id="home-recent-sec">
           <div class="section-head">
-            <span>Последние чаты</span>
+            <span id="home-section-title">Последние чаты</span>
             <button type="button" class="link-btn" data-open-sidebar-filter="all">Все чаты →</button>
           </div>
           <div class="list-box" id="home-recent-box"></div>
-        </div>
-
-        <div class="suggest-grid" aria-label="Быстрые действия">
-          <button type="button" class="suggest-card" data-open-sheet="work">
-            <span class="suggest-title">Рабочий статус</span>
-            <span class="suggest-sub" id="sug-work-sub">Скопировать в 1 тап</span>
-          </button>
-          <button type="button" class="suggest-card" data-open-sheet="projects">
-            <span class="suggest-title">Папки проектов</span>
-            <span class="suggest-sub">Создать чат в проекте</span>
-          </button>
-          <button type="button" class="suggest-card" data-open-sidebar-filter="unread">
-            <span class="suggest-title">Новые ответы</span>
-            <span class="suggest-sub">Непрочитанные и ждут</span>
-          </button>
-          <button type="button" class="suggest-card" data-quick-action="clear_chat">
-            <span class="suggest-title">Очистить чат</span>
-            <span class="suggest-sub">Убрать лишнее в TG</span>
-          </button>
         </div>
       </section>
 
@@ -671,12 +892,12 @@ a:hover{text-decoration-color:var(--fg)}
       </button>
       <button type="button" class="bnav-btn" id="nav-work" aria-expanded="false">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
-        <span>Работа</span>
+        <span>Статус</span>
         <span class="bnav-dot hidden" id="nav-work-dot"></span>
       </button>
       <button type="button" class="bnav-btn" id="nav-settings" aria-expanded="false">
         <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-        <span>Ещё</span>
+        <span>Настройки</span>
       </button>
     </nav>
   </div>
@@ -694,7 +915,7 @@ a:hover{text-decoration-color:var(--fg)}
 
 <!-- Left Slide-Over Sidebar Drawer -->
 <dialog class="drawer-dialog" id="drawer-dialog" aria-label="Чаты и проекты">
-  <aside class="drawer">
+  <aside class="drawer" tabindex="-1" autofocus>
     <div class="drawer-head">
       <div class="search-wrap">
         <span class="search-ico" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg></span>
@@ -712,18 +933,20 @@ a:hover{text-decoration-color:var(--fg)}
         <button type="button" class="pill" data-sb-filter="unread" aria-pressed="false">Новые</button>
         <button type="button" class="pill" data-sb-filter="running" aria-pressed="false">В работе</button>
         <button type="button" class="pill" data-sb-filter="waiting" aria-pressed="false">Ждут</button>
+        <button type="button" class="pill" data-sb-filter="done" aria-pressed="false">Готово</button>
+        <button type="button" class="pill" data-sb-filter="error" aria-pressed="false">Ошибки</button>
       </div>
       <div class="h-scroll" id="sidebar-proj-pills"></div>
       <button type="button" class="btn primary sm full hidden" id="sidebar-new-in-proj">＋ Новый чат в проекте</button>
     </div>
 
-    <div class="drawer-body" id="tasks-list"></div>
+    <div class="sr" id="matches" role="status"></div><div class="drawer-body" id="tasks-list"></div>
 
     <div class="drawer-foot">
       <div class="drawer-foot-actions">
-        <button type="button" class="btn sm" data-open-sheet="work">Работа</button>
-        <button type="button" class="btn sm" data-quick-action="clear_chat">Очистить</button>
-        <button type="button" class="btn sm" data-open-sheet="settings">Ещё</button>
+        <button type="button" class="btn sm" data-open-sheet="work">Статус</button>
+        <button type="button" class="btn sm" data-open-sheet="projects">Проекты</button>
+        <button type="button" class="btn sm" data-open-sheet="settings">Настройки</button>
       </div>
       <div class="foot-meta">
         <span id="ver-footer">Antigravity</span>
@@ -758,9 +981,11 @@ a:hover{text-decoration-color:var(--fg)}
 <dialog class="lightbox-dialog" id="lightbox-dialog" aria-label="Просмотр изображения">
   <div class="lightbox-bar">
     <span class="lightbox-cap" id="lightbox-cap"></span>
+    <button type="button" class="btn sm" id="media-prev" aria-label="Предыдущее">‹</button>
+    <button type="button" class="btn sm" id="media-next" aria-label="Следующее">›</button>
     <button type="button" class="btn sm" id="lightbox-close">Закрыть ✕</button>
   </div>
-  <img class="lightbox-img" id="lightbox-img" alt="Предпросмотр">
+  <div class="lightbox-stage"><img class="lightbox-img" id="lightbox-img" role="button" tabindex="0" aria-label="Масштаб изображения" aria-pressed="false" alt="Предпросмотр"></div>
 </dialog>
 
 <!-- Bottom Sheet: Projects -->
@@ -774,6 +999,7 @@ a:hover{text-decoration-color:var(--fg)}
       </div>
     </div>
     <div class="sheet-body">
+      <input class="search-input" type="search" id="project-search" placeholder="Поиск проекта" aria-label="Поиск проекта" autocomplete="off">
       <div class="proj-list" id="projects-list-box"></div>
     </div>
   </div>
@@ -825,9 +1051,30 @@ a:hover{text-decoration-color:var(--fg)}
       </div>
     </div>
     <div class="sheet-body">
+      <div class="settings-label"><strong>Оформление</strong><button class="link-btn" id="reset-local">Сбросить</button></div>
+      <div class="card local-settings">
+        <div class="seg" id="theme-mode" role="group" aria-label="Тема">
+          <button data-val="system">Система</button><button data-val="dark">Тёмная</button><button data-val="light">Светлая</button>
+        </div>
+        <div class="setting-row"><span class="setting-name">Компактные чаты</span>
+          <button type="button" id="sw-compact" class="switch" role="switch" aria-label="Компактные чаты" aria-checked="false"></button></div>
+        <div id="appearance-preview" aria-label="Пример чата"></div>
+        <div class="setting-row"><span class="setting-name">Виброотклик</span>
+          <button type="button" id="sw-haptic" class="switch" role="switch" aria-label="Виброотклик" aria-checked="true"></button></div>
+      </div>
+      <div class="btn-row transfer-actions">
+        <button type="button" class="btn" id="btn-copy-json">Копировать JSON</button>
+        <button type="button" class="btn" id="btn-import-json">Импорт JSON</button>
+      </div>
+      <div id="transfer-box" hidden>
+        <label id="transfer-note" for="transfer-text"></label>
+        <textarea id="transfer-text" autocomplete="off" spellcheck="false" autocapitalize="off" rows="4"></textarea>
+        <div class="btn-row"><button class="btn" id="cancel-import">Закрыть</button><button class="btn primary" id="apply-import">Импортировать</button></div>
+      </div>
+      <div class="settings-label"><strong>Агент и уведомления</strong></div>
       <div class="card">
         <div class="setting-row">
-          <div class="setting-info"><div class="setting-name">Пресет</div><div class="setting-desc">«Тихо» — только важное и ответы на задачи</div></div>
+          <div class="setting-info"><div class="setting-name">Режим</div><div class="setting-desc">«Тихо» — только важное и ответы на задачи</div></div>
           <div class="seg" role="group" aria-label="Пресеты">
             <button type="button" data-preset="passive" aria-pressed="false">Тихо</button>
             <button type="button" data-preset="focus" aria-pressed="false">Итоги</button>
@@ -866,20 +1113,21 @@ a:hover{text-decoration-color:var(--fg)}
           <div class="setting-row">
             <div class="setting-info"><div class="setting-name">Порог отсутствия (мин)</div><div class="setting-desc">Двойной клик — 10</div></div>
             <div class="setting-ctrl">
-              <input type="range" class="range" id="rng-away" min="1" max="60" step="1" title="Двойной клик для сброса">
-              <input type="number" class="num-input" id="num-away" inputmode="decimal" min="1" max="120">
+              <input type="range" class="range" id="rng-away" aria-label="Время отсутствия" min="1" max="120" step="1" title="Двойной клик для сброса">
+              <input type="number" class="num-input" id="num-away" aria-label="Время отсутствия" inputmode="decimal" min="1" max="120">
+              <button class="icon-btn reset-number" data-reset-number="away" title="Сбросить" aria-label="Сбросить — Время отсутствия">↺</button>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-info"><div class="setting-name">Критичные блокеры</div></div>
+            <div class="setting-info"><div class="setting-name">Важные ошибки</div></div>
             <button type="button" class="switch" id="sw-errors" role="switch" aria-checked="true" aria-label="Важные ошибки"></button>
           </div>
           <div class="setting-row">
-            <div class="setting-info"><div class="setting-name">Ночные пуши (22:00–09:00)</div></div>
-            <button type="button" class="switch" id="sw-overnight" role="switch" aria-checked="false" aria-label="Ночные пуши"></button>
+            <div class="setting-info"><div class="setting-name">Уведомления ночью (22:00–09:00)</div></div>
+            <button type="button" class="switch" id="sw-overnight" role="switch" aria-checked="false" aria-label="Уведомления ночью"></button>
           </div>
           <div class="setting-row">
-            <div class="setting-info"><div class="setting-name">Роутинг</div></div>
+            <div class="setting-info"><div class="setting-name">Распределение задач</div></div>
             <div class="seg" id="set-routing">
               <button type="button" data-val="triage">Триаж</button>
               <button type="button" data-val="auto">Авто</button>
@@ -896,40 +1144,183 @@ a:hover{text-decoration-color:var(--fg)}
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-info"><div class="setting-name">Авто-медиа</div></div>
-            <button type="button" class="switch" id="sw-media" role="switch" aria-checked="true" aria-label="Авто-медиа"></button>
+            <div class="setting-info"><div class="setting-name">Присылать созданные медиа</div></div>
+            <button type="button" class="switch" id="sw-media" role="switch" aria-checked="true" aria-label="Присылать созданные медиа"></button>
           </div>
           <div class="setting-row">
-            <div class="setting-info"><div class="setting-name">Авточистка сообщений</div><div class="setting-desc">0 = выкл, двойной клик — 16</div></div>
+            <div class="setting-info"><div class="setting-name">Сколько сообщений оставлять</div><div class="setting-desc">0 = выкл, двойной клик — 16</div></div>
             <div class="setting-ctrl">
-              <input type="range" class="range" id="rng-prune" min="0" max="60" step="2" title="Двойной клик для сброса">
-              <input type="number" class="num-input" id="num-prune" inputmode="decimal" min="0" max="200">
+              <input type="range" class="range" id="rng-prune" aria-label="Лимит сообщений" min="0" max="200" step="1" title="Двойной клик для сброса">
+              <input type="number" class="num-input" id="num-prune" aria-label="Лимит сообщений" inputmode="decimal" min="0" max="200">
+              <button class="icon-btn reset-number" data-reset-number="prune" title="Сбросить" aria-label="Сбросить — Лимит сообщений">↺</button>
             </div>
           </div>
           <div class="setting-row">
-            <div class="setting-info"><div class="setting-name">Порог авто-продолжения</div><div class="setting-desc">Двойной клик — 2.4</div></div>
+            <div class="setting-info"><div class="setting-name">Порог автопродолжения</div><div class="setting-desc">Двойной клик — 2.4</div></div>
             <div class="setting-ctrl">
-              <input type="range" class="range" id="rng-thresh" min="1.2" max="5.0" step="0.1" title="Двойной клик для сброса">
-              <input type="number" class="num-input" id="num-thresh" inputmode="decimal" step="0.1" min="1.2" max="5.0">
+              <input type="range" class="range" id="rng-thresh" aria-label="Порог автопродолжения" min="1.2" max="5.0" step="0.1" title="Двойной клик для сброса">
+              <input type="number" class="num-input" id="num-thresh" aria-label="Порог автопродолжения" inputmode="decimal" step="any" min="1.2" max="5.0">
+              <button class="icon-btn reset-number" data-reset-number="thresh" title="Сбросить" aria-label="Сбросить — Порог автопродолжения">↺</button>
             </div>
           </div>
           <div class="btn-row" style="padding-top:12px">
-            <button type="button" class="btn sm" id="btn-copy-json">Копировать JSON</button>
+
             <button type="button" class="btn sm" data-quick-action="clear_chat">Очистить чат</button>
             <button type="button" class="btn sm" data-quick-action="reload">Перезапуск</button>
           </div>
         </div>
       </details>
+      <details class="adv-box"><summary>Горячие клавиши</summary><div class="adv-inner shortcuts">
+        <p>Ctrl / ⌘ + K — поиск</p><p>Ctrl / ⌘ + Shift + O — новый чат</p><p>Alt + 1…4 — разделы</p><p>Ctrl / ⌘ + , — настройки</p><p>Esc — назад</p>
+      </div></details>
     </div>
     <div class="sheet-foot">
+      <div id="settings-note" role="status"></div>
       <button type="button" class="btn primary full" id="btn-apply-tg-settings">Применить настройки</button>
     </div>
   </div>
 </dialog>
 
+<dialog id="confirm-action" class="sheet-dialog" aria-labelledby="confirm-title">
+  <div class="sheet confirm-sheet">
+    <div class="sheet-drag-zone"><div class="sheet-handle"></div><h2 class="sheet-title" id="confirm-title"></h2></div>
+    <div class="sheet-foot transfer-actions"><button class="btn" id="cancel-action" autofocus>Отмена</button><button class="btn primary" id="accept-action">Подтвердить</button></div>
+  </div>
+</dialog>
 <div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
 <script id="agy-boot" type="application/json">{"allowInitDataApi": false, "version": "3.0.0"}</script>
 <script>(function(){
+"use strict";
+/* Shared, deterministic validation. Used by the WebView and by Node tests. */
+const Panel = (() => {
+  const values = {
+    notify_mode: ['muted', 'done_only', 'all'],
+    digest_mode: ['brief', 'balanced', 'detailed'],
+    routing_mode: ['triage', 'auto', 'strict', 'new'],
+    default_model: ['pro', 'flash', 'flash_lite']
+  };
+  const flags = ['away_only_desktop_alerts', 'quiet_mode', 'overnight_delivery_enabled',
+    'notify_important_errors', 'auto_send_generated_media'];
+  const ranges = {away_idle_minutes: [1,120], auto_prune_max_messages:[0,200], auto_continue_threshold:[1.2,5]};
+  const fields = [...Object.keys(values), ...flags, ...Object.keys(ranges)];
+  const record = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const own = (v,k) => Object.prototype.hasOwnProperty.call(v,k);
+  function exact(data, keys) {
+    if (!record(data) || Object.keys(data).length !== keys.length || !keys.every(k => own(data,k))) throw Error('schema');
+  }
+  function patch(data) {
+    exact(data, fields);
+    for (const [k,allowed] of Object.entries(values)) if (!allowed.includes(data[k])) throw Error('enum');
+    for (const k of flags) if (typeof data[k] !== 'boolean') throw Error('flag');
+    for (const [k,[min,max]] of Object.entries(ranges)) {
+      const n = data[k];
+      if (!Number.isFinite(n) || n < min || n > max || (k !== 'auto_continue_threshold' && !Number.isInteger(n))) throw Error('number');
+    }
+    return Object.fromEntries(fields.map(k => [k, data[k]]));
+  }
+  function appearance(data) {
+    exact(data,['theme','compact','haptics','readerSize']);
+    if (!['system','dark','light'].includes(data.theme) || typeof data.compact !== 'boolean' ||
+        typeof data.haptics !== 'boolean' || !Number.isInteger(data.readerSize) || data.readerSize<13 || data.readerSize>24) throw Error('appearance');
+    return {theme:data.theme, compact:data.compact, haptics:data.haptics, readerSize:data.readerSize};
+  }
+  function encode(settings,local) {
+    return JSON.stringify({format:'agy-panel',version:1,appearance:appearance(local),settings:patch(settings)},null,2);
+  }
+  function decode(raw) {
+    if (typeof raw !== 'string' || raw.length>8192) throw Error('size');
+    const data = JSON.parse(raw);
+    if (record(data) && !own(data,'format')) return {settings:patch(data),appearance:null};
+    exact(data,['format','version','appearance','settings']);
+    if (data.format !== 'agy-panel' || data.version !== 1) throw Error('version');
+    return {settings:patch(data.settings),appearance:appearance(data.appearance)};
+  }
+  function status(s) {
+    switch (String(s || '').toLowerCase()) {
+      case 'error': case 'failed': case 'failure': return 'error';
+      case 'running': case 'working': return 'running';
+      case 'waiting': case 'pending': return 'waiting';
+      case '': case 'done': case 'complete': case 'completed': case 'success': return 'done';
+      default: return 'idle';
+    }
+  }
+  function priority(v) {
+    const rank = String(v || '').toLowerCase();
+    if (['urgent','critical','p0'].includes(rank)) return ['urgent','Срочно'];
+    if (['high','p1'].includes(rank)) return ['high','Высокий'];
+    if (['normal','medium','p2'].includes(rank)) return ['normal','Средний'];
+    if (['low','p3'].includes(rank)) return ['low','Низкий'];
+    return null;
+  }
+  function hash(s) {
+    let n=2166136261;
+    for (let i=0;i<s.length;i++) n=Math.imul(n^s.charCodeAt(i),16777619);
+    return n>>>0;
+  }
+  function normalize(s) {return String(s||'').normalize('NFKC').toLowerCase().replace(/ё/g,'е').trim();}
+  function matches(c,query,filter,project,unread) {
+    if (project!=='all' && (c.project_key||'general')!==project) return false;
+    if (filter==='unread' ? !unread : filter!=='all' && status(c.status)!==filter) return false;
+    const hay=normalize([c.title,c.project_label,c.project_key,c.hint,c.user_snippet,c.reply_snippet,c.short_id,c.id].join(' '));
+    return normalize(query).split(/\s+/).every(word=>hay.includes(word));
+  }
+  function theme(mode,scheme,bg,systemDark) {
+    if (mode==='light'||mode==='dark') return mode;
+    if (scheme==='light'||scheme==='dark') return scheme;
+    if (/^#[0-9a-f]{6}$/i.test(bg)) {
+      const n=parseInt(bg.slice(1),16);
+      return (n>>16)*.299 + ((n>>8)&255)*.587 + (n&255)*.114 <128 ? 'dark':'light';
+    }
+    return systemDark?'dark':'light';
+  }
+  function media(url) {
+    return typeof url==='string' && /^\/api\/media\?id=[\w-]{1,256}$/.test(url);
+  }
+  function cleanAddress(url) {
+    const u = new URL(url);
+    const fragment = new URLSearchParams(u.hash.slice(1));
+    for (const params of [u.searchParams,fragment]) {
+      for (const k of Array.from(params.keys())) {
+        if (/^(?:d|j|t|tgWebAppData|token|initData|localToken|access_token|api_key|secret|auth|hash|signature)$/i.test(k)) params.delete(k);
+      }
+    }
+    u.hash=fragment.toString();
+    return u.pathname+u.search+u.hash;
+  }
+  function safeLink(raw) {
+    try {
+      const u=new URL(raw);
+      return /^https?:$/.test(u.protocol) && !u.username && !u.password && !/[\u0000-\u001f]/.test(raw);
+    } catch {return false;}
+  }
+  function command(payload) {
+    const text=JSON.stringify(payload);
+    if (new TextEncoder().encode(text).length>3900) throw Error('Запрос превышает 3900 байт');
+    return text;
+  }
+  function payload(data) {
+    if (!record(data) || !Array.isArray(data.conversations)) throw Error('Некорректный снимок');
+    const projects=(Array.isArray(data.projects)?data.projects:[]).filter(p=>record(p)&&typeof p.key==='string'&&p.key)
+      .map(p=>({key:p.key,label:typeof p.label==='string'?p.label:p.key}));
+    const conversations=data.conversations.filter(c=>record(c)&&typeof (c.id||c.short_id)==='string'&&(c.id||c.short_id)).map(c=>{
+      const key=typeof c.project_key==='string'&&c.project_key?c.project_key:'general';
+      const known=projects.find(p=>p.key===key);
+      const label=String(c.project_label||known?.label||(key==='general'?'Общее':key));
+      if (!known) projects.push({key,label});
+      return {...c,project_key:key,project_label:label,status:status(c.status)};
+    });
+    return {version:data.version,machine:data.machine,conversations,projects,
+      settings:record(data.settings)?data.settings:{},work_status:record(data.work_status)?data.work_status:null};
+  }
+  return {normalize,patch,appearance,encode,decode,theme,hash,status,priority,matches,media,cleanAddress,safeLink,command,payload,record};
+})();
+
+  const el = id => document.getElementById(id);
+  const field = id => /** @type {HTMLInputElement} */ (el(id));
+  const dialog = id => /** @type {HTMLDialogElement} */ (el(id));
+  const closest = (e,selector) => e.target instanceof Element ? /** @type {HTMLElement} */ (e.target.closest(selector)) : null;
+  const elements = selector => /** @type {NodeListOf<HTMLElement>} */ (document.querySelectorAll(selector));
+  const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
   const inTelegram = Boolean(tg && ((tg.platform && tg.platform !== "unknown") || tg.initData));
   function tgCan(minVer){
@@ -937,71 +1328,90 @@ a:hover{text-decoration-color:var(--fg)}
   }
   const bootEl = document.getElementById("agy-boot");
   let boot = {};
-  try { boot = bootEl ? JSON.parse(bootEl.textContent || "{}") : {}; } catch(_){}
+  try { boot = bootEl ? JSON.parse(bootEl.textContent || "{}") : {}; } catch{}
+  bootEl?.remove();
   const ac = new AbortController();
   const sig = { signal: ac.signal };
 
   function syncViewportHeight(){
     let h = window.innerHeight || 0;
-    if (inTelegram && tg && typeof tg.viewportHeight === "number" && tg.viewportHeight > 220) {
-      h = Math.min(h || tg.viewportHeight, tg.viewportHeight);
-    } else if (window.visualViewport && window.visualViewport.height > 220) {
-      h = window.visualViewport.height;
+    const tgHeight = inTelegram && (tg.viewportStableHeight || tg.viewportHeight);
+    if (tgHeight > 180) h = Math.min(h || tgHeight, tgHeight);
+    for (const edge of ["top","bottom","left","right"]) {
+      const px = [tg?.safeAreaInset, tg?.contentSafeAreaInset].reduce((sum,item) => sum + Math.max(0,Number(item?.[edge])||0),0);
+      document.documentElement.style.setProperty("--inset-"+edge,px+"px");
     }
-    if (h > 220) {
+    if (window.visualViewport && window.visualViewport.scale === 1 && window.visualViewport.height > 160) {
+      h = Math.min(h || window.visualViewport.height, window.visualViewport.height);
+    }
+    document.documentElement.classList.toggle("short",h<520);
+    if (h > 160) {
       document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
     }
-    try { window.scrollTo(0, 0); } catch(_){}
+    if (window.scrollY && (!window.visualViewport || visualViewport.scale===1)) window.scrollTo(0,0);
   }
   syncViewportHeight();
   window.addEventListener("resize", syncViewportHeight, sig);
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", syncViewportHeight, sig);
-    window.visualViewport.addEventListener("scroll", () => { try { window.scrollTo(0, 0); } catch(_){} }, sig);
+    window.visualViewport.addEventListener("scroll", syncViewportHeight, sig);
   }
   if (inTelegram && tg && typeof tg.onEvent === "function") {
-    try { tg.onEvent("viewportChanged", syncViewportHeight); } catch(_){}
+    for (const event of ["viewportChanged","safeAreaChanged","contentSafeAreaChanged","fullscreenChanged"]) {
+      try {tg.onEvent(event,syncViewportHeight);} catch{}
+      ac.signal.addEventListener("abort",()=>tg.offEvent?.(event,syncViewportHeight),{once:true});
+    }
   }
 
   const THEME_KEY = "agy_theme_v2";
-  const SEEN_KEY = "agy_seen_steps_v3";
-  const SNAP_CACHE_KEY = "agy_last_snap_v3";
+  const SEEN_KEY = "agy_seen_steps_v4";
+  const SNAP_CACHE_KEY = "agy_last_snap_v4";
+  try {sessionStorage.removeItem("agy_last_snap_v3"); localStorage.removeItem("agy_seen_steps_v3");} catch{}
+  const LOCAL_KEY="agy_appearance_v4";
   const READER_SIZE_KEY = "agy_reader_size_v3";
 
   function loadSavedTheme(){
     try {
       const v = localStorage.getItem(THEME_KEY);
       return (v === "dark" || v === "light") ? v : "";
-    } catch(_){ return ""; }
+    } catch{ return ""; }
   }
-  function saveSavedTheme(t){ try { localStorage.setItem(THEME_KEY, t); } catch(_){} }
   function loadSeenMap(){
-    try { return JSON.parse(localStorage.getItem(SEEN_KEY) || "{}") || {}; } catch(_){ return {}; }
+    try { return Object.assign(Object.create(null), JSON.parse(localStorage.getItem(SEEN_KEY) || "{}")); } catch{ return {}; }
   }
-  function saveSeenMap(m){ try { localStorage.setItem(SEEN_KEY, JSON.stringify(m)); } catch(_){} }
+  function saveSeenMap(m){ try { localStorage.setItem(SEEN_KEY, JSON.stringify(m)); } catch{} }
   function loadReaderSize(){
     try {
       const n = parseInt(localStorage.getItem(READER_SIZE_KEY) || "16", 10);
       return Number.isFinite(n) && n >= 13 && n <= 24 ? n : 16;
-    } catch(_){ return 16; }
+    } catch{ return 16; }
   }
 
   const sysDarkMq = window.matchMedia ? window.matchMedia("(prefers-color-scheme: dark)") : null;
-  const savedTheme = inTelegram ? "" : loadSavedTheme();
-  const initialTheme = (inTelegram && tg && tg.colorScheme)
-    ? (tg.colorScheme === "light" ? "light" : "dark")
-    : (savedTheme || (sysDarkMq && !sysDarkMq.matches ? "light" : "dark"));
-
-  const initialQuery = new URLSearchParams(window.location.search || "");
-  const initialConvParam = (initialQuery.get("conv") || (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param) || "").trim();
-  if (initialQuery.has("t")) {
-    try {
-      const cleanedQuery = new URLSearchParams(window.location.search || "");
-      cleanedQuery.delete("t");
-      const qs = cleanedQuery.toString();
-      history.replaceState(null, "", window.location.pathname + (qs ? "?" + qs : "") + window.location.hash);
-    } catch(_){}
+  const localDefaults = {theme:"system",compact:false,haptics:true,readerSize:16};
+  let local = {...localDefaults, theme:(!inTelegram && loadSavedTheme()) || "system",readerSize:loadReaderSize()};
+  try {
+    const saved=localStorage.getItem(LOCAL_KEY);
+    if (saved) local=Panel.appearance(JSON.parse(saved));
+  } catch{}
+  function currentTheme(){
+    return Panel.theme(local.theme,inTelegram && tg.colorScheme,inTelegram && tg.themeParams?.bg_color,sysDarkMq?.matches ?? true);
   }
+  const initialQuery = new URLSearchParams(location.search);
+  const initialHash = new URLSearchParams(location.hash.slice(1));
+  const initialConvParam = String(initialQuery.get("conv") || tg?.initDataUnsafe?.start_param || "").trim();
+  const launch = [initialQuery,initialHash].flatMap(p=>["d","j"].map(mode=>({mode,value:p.get(mode)}))).filter(x=>x.value);
+  const cleanAddress = Panel.cleanAddress(location.href);
+  try { history.replaceState(null,"",cleanAddress); } catch{}
+  for (const params of [initialQuery,initialHash]) params.forEach((v,k)=>{if(v)params.set(k,"");});
+  let invalidSnapshot=false;
+  let disconnected = false;
+  let streamController = null;
+  let detailEpoch=0;
+  let toastTimer;
+  let homeFilter="all";
+  let homePosition=0;
+  let importedDraft=false;
 
   const state = {
     mode: boot.localToken ? "live" : "snapshot",
@@ -1017,15 +1427,14 @@ a:hover{text-decoration-color:var(--fg)}
     search: "",
     seen: loadSeenMap(),
     settingsDirty: false,
-    themeManual: Boolean(savedTheme),
-    theme: initialTheme,
+    theme: currentTheme(),
     recording: false,
     sseConnected: false,
     authDenied: false,
     pendingNewReplyInActive: false,
     runningSinceTs: 0,
     autoFollowTriageId: "",
-    readerSize: loadReaderSize(),
+    readerSize: local.readerSize,
     readerRawText: "",
     codeBlocks: [],
     msgRawTexts: [],
@@ -1035,11 +1444,11 @@ a:hover{text-decoration-color:var(--fg)}
 
   function haptic(kind){
     try {
-      if (!tgCan("6.1") || !tg.HapticFeedback) return;
+      if (!local.haptics || !tgCan("6.1") || !tg.HapticFeedback) return;
       if (kind === "select" && typeof tg.HapticFeedback.selectionChanged === "function") tg.HapticFeedback.selectionChanged();
       else if (kind === "success" && typeof tg.HapticFeedback.notificationOccurred === "function") tg.HapticFeedback.notificationOccurred("success");
       else if (typeof tg.HapticFeedback.impactOccurred === "function") tg.HapticFeedback.impactOccurred("light");
-    } catch(_){}
+    } catch{}
   }
 
   function esc(s){
@@ -1057,18 +1466,18 @@ a:hover{text-decoration-color:var(--fg)}
         if (el.matches && el.matches(":popover-open")) el.hidePopover();
         el.showPopover();
         usedPopover = true;
-      } catch(_){}
+      } catch{}
     }
     if (!usedPopover) {
       if (openDlg && el.parentElement !== openDlg) openDlg.appendChild(el);
       else if (!openDlg && el.parentElement !== document.body) document.body.appendChild(el);
     }
     el.classList.add("show");
-    clearTimeout(showToast._tm);
-    showToast._tm = setTimeout(() => {
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
       el.classList.remove("show");
       if (typeof el.hidePopover === "function") {
-        try { el.hidePopover(); } catch(_){}
+        try { el.hidePopover(); } catch{}
       }
       if (el.parentElement !== document.body) document.body.appendChild(el);
     }, 2600);
@@ -1101,19 +1510,17 @@ a:hover{text-decoration-color:var(--fg)}
         await navigator.clipboard.writeText(clean);
         return true;
       }
-    } catch(_){}
+    } catch{}
     try {
       const ta = document.createElement("textarea");
       ta.value = clean;
       ta.setAttribute("readonly", "");
       ta.style.position = "fixed";
       ta.style.opacity = "0";
-      document.body.appendChild(ta);
+      (document.querySelector("dialog[open]") || document.body).appendChild(ta);
       ta.select();
-      const ok = document.execCommand("copy");
-      document.body.removeChild(ta);
-      return Boolean(ok);
-    } catch(_){
+      try {return Boolean(document.execCommand("copy"));} finally {ta.remove();}
+    } catch{
       return false;
     }
   }
@@ -1134,26 +1541,35 @@ a:hover{text-decoration-color:var(--fg)}
     if (inTelegram && tg) {
       try {
         const bg = state.theme === "light" ? "#F6F6F6" : "#0C0C0C";
+        if (tgCan("7.10")) tg.setBottomBarColor?.(bg);
         if (tgCan("6.1") && typeof tg.setBackgroundColor === "function") tg.setBackgroundColor(bg);
         if (tgCan("6.9") && typeof tg.setHeaderColor === "function") tg.setHeaderColor(bg);
         else if (tgCan("6.1") && typeof tg.setHeaderColor === "function") tg.setHeaderColor("bg_color");
-      } catch(_){}
+      } catch{}
     }
   }
 
-  if (sysDarkMq && typeof sysDarkMq.addEventListener === "function") {
-    sysDarkMq.addEventListener("change", e => {
-      if (!state.themeManual && !(inTelegram && tg && tg.colorScheme)) applyTheme(e.matches ? "dark" : "light");
-    }, sig);
+  function syncTheme(){ applyTheme(currentTheme()); }
+  sysDarkMq?.addEventListener?.("change",syncTheme,sig);
+  function paintLocal(save=true){
+    document.documentElement.dataset.compact=String(local.compact);
+    setSwitch("sw-compact",local.compact);
+    setSwitch("sw-haptic",local.haptics);
+    setSegValue("theme-mode",local.theme);
+    applyTheme(currentTheme());
+    state.readerSize=local.readerSize;
+    document.documentElement.style.setProperty("--reader-size",local.readerSize+"px");
+    if (save) {
+      try {localStorage.setItem(LOCAL_KEY,JSON.stringify(Panel.appearance(local)));}
+      catch {showToast("Оформление сохранится до закрытия");}
+    }
   }
 
   function applyReaderFontSize(sz){
     const clamped = Math.max(13, Math.min(24, sz));
-    state.readerSize = clamped;
-    document.documentElement.style.setProperty("--reader-size", clamped + "px");
-    try { localStorage.setItem(READER_SIZE_KEY, String(clamped)); } catch(_){}
+    local.readerSize = clamped;
+    paintLocal();
   }
-  applyReaderFontSize(state.readerSize);
 
   function b64UrlToBytes(str){
     const cleaned = String(str || "").trim().replace(/[^A-Za-z0-9\-_]/g, "");
@@ -1166,7 +1582,7 @@ a:hover{text-decoration-color:var(--fg)}
   }
 
   async function decodeEncodedPayload(mode, rawVal){
-    if (!rawVal) return null;
+    if (!rawVal || rawVal.length>2000000 || !/^[\w-]+={0,2}$/.test(rawVal)) return null;
     try {
       if (mode === "j") {
         const bytes = b64UrlToBytes(rawVal);
@@ -1176,107 +1592,177 @@ a:hover{text-decoration-color:var(--fg)}
         const bytes = b64UrlToBytes(rawVal);
         const ds = new DecompressionStream("deflate");
         const stream = new Blob([bytes]).stream().pipeThrough(ds);
-        const buf = await new Response(stream).arrayBuffer();
-        return JSON.parse(new TextDecoder().decode(buf));
+        const reader=stream.getReader(), decoder=new TextDecoder();
+        let size=0, json="";
+        try {
+          while(true){
+            const part=await reader.read();
+            if(part.done) break;
+            size+=part.value.byteLength;
+            if(size>4000000) return null;
+            json+=decoder.decode(part.value,{stream:true});
+          }
+          return JSON.parse(json+decoder.decode());
+        } finally {await reader.cancel().catch(()=>{});}
       }
-    } catch(_){}
+    } catch{}
     return null;
   }
 
+  // Keep only display fields on a same-tab reload. Never cache the launch URL, boot data or drafts.
+  function displayCache(snap){
+    const text = s => typeof s === "string" ? s.replace(/https?:\/\/\S+|\b(?:bearer|token|secret|password|api_key)\s*[:= ]\s*\S+/gi,"…") : "";
+    const pick = (obj,keys) => Object.fromEntries(keys.map(k=>[k,text(obj[k])]));
+    const settings=Object.fromEntries(Object.entries(snap.settings).filter(([k,v])=>{
+      const control = {notify_mode:"set-notify",digest_mode:"set-digest",routing_mode:"set-routing",default_model:"set-model"}[k];
+      return control && typeof v==="string" && Array.from(el(control).querySelectorAll("button")).some(b=>b.dataset.val===v);
+    }));
+    for (const k of ["away_only_desktop_alerts","quiet_mode","overnight_delivery_enabled","notify_important_errors","auto_send_generated_media","away_idle_minutes","auto_prune_max_messages","auto_continue_threshold"])
+      if (typeof snap.settings[k]==="boolean" || Number.isFinite(snap.settings[k])) settings[k]=snap.settings[k];
+    return {settings,projects:snap.projects.map(p=>pick(p,["key","label"])),
+      conversations:snap.conversations.map(c=>({...pick(c,["id","short_id","project_key","project_label","title","status","elapsed","hint","reply_snippet","user_snippet","priority"]),
+        pinned:c.pinned===true,is_main:c.is_main===true})),
+      work_status:snap.work_status && pick(snap.work_status,["plain","updated_label"])};
+  }
   async function decodeUrlSnapshot(){
-    const qParams = new URLSearchParams(window.location.search || "");
-    const qd = qParams.get("d");
-    const qj = qParams.get("j");
-    let snap = null;
-    if (qd) snap = await decodeEncodedPayload("d", qd);
-    if (!snap && qj) snap = await decodeEncodedPayload("j", qj);
-
-    if (!snap && window.location.hash) {
-      const hRaw = window.location.hash.replace(/^#/, "");
-      const hParams = new URLSearchParams(hRaw);
-      const hd = hParams.get("d");
-      const hj = hParams.get("j");
-      if (hd) snap = await decodeEncodedPayload("d", hd);
-      if (!snap && hj) snap = await decodeEncodedPayload("j", hj);
-    }
-
-    if (snap && typeof snap === "object") {
-      try { sessionStorage.setItem(SNAP_CACHE_KEY, JSON.stringify(snap)); } catch(_){}
-      if (qd || qj) {
-        try { history.replaceState(null, "", window.location.pathname + window.location.hash); } catch(_){}
+    if (state.data) return state.data;
+    const entries=launch.splice(0);
+    if (entries.length) {
+      try {sessionStorage.removeItem(SNAP_CACHE_KEY);} catch{}
+      for (const item of entries){
+        try {
+          const snap=Panel.payload(await decodeEncodedPayload(item.mode,item.value));
+          try {sessionStorage.setItem(SNAP_CACHE_KEY,JSON.stringify(displayCache(snap)));} catch{}
+          return snap;
+        } catch{}
       }
-      return snap;
+      invalidSnapshot=true;
+    } else {
+      try {
+        const nav=/** @type {PerformanceNavigationTiming} */ (performance.getEntriesByType("navigation")[0]);
+        if(nav?.type==="reload") return Panel.payload(JSON.parse(sessionStorage.getItem(SNAP_CACHE_KEY)||"null"));
+        sessionStorage.removeItem(SNAP_CACHE_KEY);
+      } catch{}
     }
-
-    try {
-      const cached = sessionStorage.getItem(SNAP_CACHE_KEY);
-      if (cached) return JSON.parse(cached);
-    } catch(_){}
     return null;
   }
 
   function canCallLiveApi(){
-    return Boolean(state.localToken || (state.initData && boot.allowInitDataApi));
+    return Boolean(state.localToken || (state.initData && boot.allowInitDataApi === true));
   }
 
   function buildAuthHeaders(extra){
     const headers = Object.assign({}, extra || {});
     if (state.localToken) headers["X-Bridge-Token"] = state.localToken;
-    if (state.initData) headers["X-Telegram-Init-Data"] = state.initData;
+    else if (boot.allowInitDataApi === true && state.initData) headers["X-Telegram-Init-Data"] = state.initData;
     return headers;
   }
 
-  async function apiFetch(path, opts){
-    const headers = buildAuthHeaders(Object.assign({"Content-Type": "application/json"}, (opts && opts.headers) || {}));
-    const resp = await fetch(path, Object.assign({ signal: ac.signal }, opts || {}, { headers }));
-    if (resp.status === 401) {
-      state.authDenied = true;
-      throw new Error("Нет доступа");
+  const fetchPolicy = /** @type {RequestInit} */ ({mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store"});
+  function updateConnection(){
+    const denied=state.authDenied, offline=!navigator.onLine, live=canCallLiveApi();
+    const message=denied?"Доступ истёк. Откройте панель из бота":offline?"Нет сети. Отправка приостановлена":
+      invalidSnapshot?"Снимок повреждён. Обновите его в боте":live && disconnected?"Мост недоступен. Переподключение…":"";
+    el("connection-message").textContent=message;
+    el("connection-note").classList.toggle("hidden",!message);
+    el("retry").hidden=denied||offline||(!live&&!inTelegram);
+    const pill=el("live-pill");
+    const flag=denied||offline||disconnected||invalidSnapshot?"err":live?state.sseConnected?"ok":"warn":"";
+    const label=denied?"Нет доступа":offline?"Офлайн":disconnected?"Нет связи":invalidSnapshot?"Ошибка":live?state.sseConnected?"Live":"Синхр.":"Снимок";
+    pill.innerHTML='<span class="dot sm '+flag+'"></span>'+label;
+    updateSendEnabled();
+  }
+  function denyAccess(){
+    state.authDenied=true;
+    streamController?.abort();
+    state.sseConnected=false;
+    state.data=null;
+    state.activeConvDetail=null;
+    ++viewVersion;
+    ++detailEpoch;
+    closeAllDialogs(null);
+    hideLiveBanner();
+    revokeAllMediaBlobs();
+    state.codeBlocks=[];state.msgRawTexts=[];state.readerRawText="";
+    for(const id of ["thread-messages","thread-meta-pill","home-recent-box","tasks-list","projects-list-box","ws-body","reader-body","live-banner-title","live-banner-sub","home-status-line","sidebar-proj-pills"]) el(id).replaceChildren();
+    el("chat-header-title").textContent="Antigravity";
+    el("chat-header-sub").textContent="";
+    el("compose-dest-pill").textContent="Нет доступа";
+    updateConnection();
+  }
+  async function request(path,opts,media=false){
+    if (!canCallLiveApi() || state.authDenied || !navigator.onLine) throw Error("Нет подключения");
+    const ctrl=new AbortController();
+    const stop=()=>ctrl.abort();
+    const timer=setTimeout(stop,15000);
+    ac.signal.addEventListener("abort",stop,{once:true});
+    try{
+      const resp=await fetch(path,{...opts,...fetchPolicy,signal:ctrl.signal,headers:buildAuthHeaders(media?{}:{"Content-Type":"application/json"})});
+      if(resp.status===401 || resp.status===403){denyAccess(); throw Error("denied");}
+      if(!resp.ok) throw Error("http");
+      const data=media?await resp.blob():await resp.json();
+      if(state.authDenied || ac.signal.aborted || (!media && (!Panel.record(data)||data.ok===false||data.error))) throw Error("invalid");
+      return data;
+    }catch{
+      throw Error(state.authDenied?"Откройте панель из бота":opts?.method==="POST"?"Нет подтверждения. Проверьте результат перед повтором":"Нет ответа от моста");
+    }finally{
+      clearTimeout(timer);
+      ac.signal.removeEventListener("abort",stop);
     }
-    const data = await resp.json().catch(() => ({}));
-    if (!resp.ok) throw new Error(data.error || ("HTTP " + resp.status));
-    state.authDenied = false;
+  }
+  async function apiFetch(path,opts={}){
+    const data=await request(path,opts);
+    if(path==="/api/state")return Panel.payload(data);
     return data;
   }
 
+  async function fetchDetail(target){
+    const detail = await apiFetch("/api/conversation?id=" + encodeURIComponent(target));
+    const key = target.toLowerCase();
+    const id = convKey(detail).toLowerCase();
+    // Compact snapshots can refer to a full conversation by its eight-character prefix.
+    if (id && id !== key && !(key.length === 8 && id.startsWith(key)) &&
+        !(id.length === 8 && key.startsWith(id))) throw Error("Получен ответ для другого чата");
+    return detail;
+  }
+
   async function loadMediaBlobUrl(url){
-    if (typeof url !== "string" || !url.startsWith("/api/media")) {
-      throw new Error("Blocked media URL");
-    }
+    if (!Panel.media(url)) throw Error("Недопустимый адрес медиа");
     if (state.mediaBlobUrls.has(url)) {
       const cached = state.mediaBlobUrls.get(url);
       state.mediaBlobUrls.delete(url);
       state.mediaBlobUrls.set(url, cached);
       return cached;
     }
-    const resp = await fetch(url, { headers: buildAuthHeaders(), signal: ac.signal });
-    if (!resp.ok) throw new Error("Media HTTP " + resp.status);
-    const blob = await resp.blob();
+    const blob = await request(url,{},true);
+    if (!/^image\/(?:jpeg|png|gif|webp|avif|bmp)$/i.test(blob.type) || blob.size>15*1024*1024) throw Error("Недопустимое изображение");
+    if (!blob.size || ac.signal.aborted) throw new Error("Empty media");
+    if (state.mediaBlobUrls.has(url)) return state.mediaBlobUrls.get(url);
     const objUrl = URL.createObjectURL(blob);
     state.mediaBlobUrls.set(url, objUrl);
     while (state.mediaBlobUrls.size > 32) {
       const oldestKey = state.mediaBlobUrls.keys().next().value;
       const oldestUrl = state.mediaBlobUrls.get(oldestKey);
       state.mediaBlobUrls.delete(oldestKey);
-      try { URL.revokeObjectURL(oldestUrl); } catch(_){}
+      try { URL.revokeObjectURL(oldestUrl); } catch{}
     }
     return objUrl;
   }
 
   function revokeAllMediaBlobs(){
-    state.mediaBlobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch(_){} });
+    state.mediaBlobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch{} });
     state.mediaBlobUrls.clear();
   }
 
-  function sendViaTelegramOrApi(payload){
+  async function sendViaTelegramOrApi(payload){
+    if (state.authDenied || !navigator.onLine) throw Error("Нет подключения");
     if (canCallLiveApi()) {
       return apiFetch("/api/dispatch", { method: "POST", body: JSON.stringify(payload) });
     }
-    if (inTelegram && tg && typeof tg.sendData === "function") {
-      const encoded = JSON.stringify(payload);
-      if (encoded.length > 3900) throw new Error("Запрос слишком длинный (>3900 байт)");
-      tg.sendData(encoded);
-      return Promise.resolve({ ok: true, via: "sendData" });
+    if (inTelegram && tg && !tg.initDataUnsafe?.query_id && typeof tg.sendData === "function") {
+      const encoded=Panel.command(payload);
+      try {tg.sendData(encoded);} catch {throw Error("Telegram не принял сообщение");}
+      return {ok:true,via:"sendData"};
     }
     return Promise.reject(new Error("Откройте панель через «✨ Панель App» в боте"));
   }
@@ -1427,20 +1913,20 @@ a:hover{text-decoration-color:var(--fg)}
       const d = new Date(isoStr);
       if (isNaN(d.getTime())) return "";
       return d.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-    } catch(_){ return ""; }
+    } catch{ return ""; }
   }
 
   function convKey(c){ return String((c && (c.id || c.short_id)) || ""); }
   function convSig(c){
     if (c && typeof c.last_reply_step === "number" && c.last_reply_step > 0) return "step:" + c.last_reply_step;
-    return [c.status || "", c.hint || "", c.reply_snippet || ""].join("|");
+    return "hash:"+Panel.hash([c.status || "", c.hint || "", c.reply_snippet || ""].join("|"));
   }
   function isConvUnread(c){
     if (!c) return false;
     if (c.status === "waiting") return true;
     const k = convKey(c);
     if (!k) return false;
-    const seenSig = state.seen[k];
+    const seenSig = state.seen[Panel.hash(k)];
     if (!seenSig) return false;
     return seenSig !== convSig(c);
   }
@@ -1448,25 +1934,24 @@ a:hover{text-decoration-color:var(--fg)}
     if (!c) return;
     const k = convKey(c);
     if (!k) return;
-    state.seen[k] = convSig(c);
+    state.seen[Panel.hash(k)] = convSig(c);
     saveSeenMap(state.seen);
   }
 
   function statusDotClass(st){
-    if (st === "waiting") return "warn";
-    if (st === "running") return "ok";
-    return "";
+    return {waiting:"warn",running:"ok",done:"ok",error:"err",idle:""}[Panel.status(st)];
   }
   function statusLabel(st){
-    if (st === "waiting") return "Ждёт ответа";
-    if (st === "running") return "В работе";
-    return "Готово";
+    return {waiting:"Ждёт ответа",running:"В работе",done:"Готово",error:"Ошибка",idle:"Пауза"}[Panel.status(st)];
   }
-
   function findConv(cid){
-    const convs = (state.data && state.data.conversations) || [];
-    const low = String(cid || "").toLowerCase();
-    return convs.find(c => convKey(c).toLowerCase() === low || String(c.short_id || "").toLowerCase() === low || convKey(c).toLowerCase().startsWith(low)) || null;
+    const convs=state.data?.conversations || [];
+    const key=String(cid||"").toLowerCase();
+    if(!key)return null;
+    const exact=convs.find(c=>convKey(c).toLowerCase()===key);
+    if(exact)return exact;
+    const hits=convs.filter(c=>String(c.short_id||"").toLowerCase()===key || convKey(c).toLowerCase().startsWith(key));
+    return hits.length===1 ? hits[0] : null;
   }
 
   function findProjectLabel(pkey){
@@ -1476,13 +1961,15 @@ a:hover{text-decoration-color:var(--fg)}
   }
 
   // Dialog & Telegram BackButton management
-  const sidebarDialog = document.getElementById("drawer-dialog");
-  const sheetProjects = document.getElementById("sheet-projects");
-  const sheetWork = document.getElementById("sheet-work");
-  const sheetSettings = document.getElementById("sheet-settings");
-  const sheetReader = document.getElementById("sheet-reader");
-  const lightboxDialog = document.getElementById("lightbox-dialog");
-  const allDialogs = [sidebarDialog, sheetProjects, sheetWork, sheetSettings, sheetReader, lightboxDialog];
+  const sidebarDialog = dialog("drawer-dialog");
+  const sheetProjects = dialog("sheet-projects");
+  const sheetWork = dialog("sheet-work");
+  const sheetSettings = dialog("sheet-settings");
+  const sheetReader = dialog("sheet-reader");
+  const lightboxDialog = dialog("lightbox-dialog");
+  const actionDialog=dialog("confirm-action");
+  const tabs=[sidebarDialog,sheetProjects,sheetWork,sheetSettings];
+  const allDialogs=[...tabs,sheetReader,lightboxDialog,actionDialog];
 
   function anyDialogOpen(){ return allDialogs.some(d => d && d.open); }
   function syncBackButton(){
@@ -1490,12 +1977,12 @@ a:hover{text-decoration-color:var(--fg)}
     try {
       if (anyDialogOpen() || state.activeConvId) tg.BackButton.show();
       else tg.BackButton.hide();
-    } catch(_){}
+    } catch{}
   }
   function closeAllDialogs(except){
     allDialogs.forEach(d => {
       if (d && d !== except && d.open) {
-        try { d.close(); } catch(_){}
+        try { d.close(); } catch{}
       }
     });
     updateNavExpanded();
@@ -1504,8 +1991,8 @@ a:hover{text-decoration-color:var(--fg)}
   }
   function openDialog(dlg){
     if (!dlg) return;
-    if (document.activeElement && document.activeElement.tagName === "TEXTAREA") {
-      try { document.activeElement.blur(); } catch(_){}
+    if (document.activeElement instanceof HTMLTextAreaElement) {
+      try { document.activeElement.blur(); } catch{}
     }
     closeAllDialogs(dlg);
     syncViewportHeight();
@@ -1517,6 +2004,7 @@ a:hover{text-decoration-color:var(--fg)}
     syncBackButton();
   }
   function updateNavExpanded(){
+    /** @type {Array<[string,HTMLDialogElement]>} */
     const map = [
       ["nav-chats", sidebarDialog],
       ["nav-projects", sheetProjects],
@@ -1541,18 +2029,34 @@ a:hover{text-decoration-color:var(--fg)}
     }, sig);
   });
 
-  document.querySelectorAll(".sheet-drag-zone").forEach(zone => {
-    let sy = 0;
+  elements(".sheet-drag-zone").forEach(zone => {
+    const sheet = /** @type {HTMLElement} */ (zone.closest(".sheet"));
+    let start = null;
+    function resetDrag(){
+      start = null;
+      sheet.classList.remove("dragging");
+      sheet.style.removeProperty("transform");
+    }
     zone.addEventListener("touchstart", e => {
-      if (e.touches && e.touches.length === 1) sy = e.touches[0].clientY;
-    }, { passive: true, signal: ac.signal });
-    zone.addEventListener("touchend", e => {
-      if (!e.changedTouches || !e.changedTouches.length) return;
-      if (e.changedTouches[0].clientY - sy > 52) {
-        haptic("select");
-        closeAllDialogs(null);
+      resetDrag();
+      if (e.touches.length === 1 && !closest(e,"button,input")) start = e.touches[0];
+    }, {...sig, passive:true});
+    zone.addEventListener("touchmove", e => {
+      if (!start || e.touches.length !== 1) return resetDrag();
+      const p = e.touches[0], dy = p.clientY - start.clientY;
+      if (Math.abs(p.clientX - start.clientX) > 18 + Math.abs(dy)) return resetDrag();
+      if (dy > 4 && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        sheet.classList.add("dragging");
+        sheet.style.transform = "translate3d(0," + Math.min(dy, 240) + "px,0)";
       }
-    }, { passive: true, signal: ac.signal });
+    }, {...sig, passive:true});
+    zone.addEventListener("touchend", e => {
+      const p = e.changedTouches[0];
+      const dismiss = start && p && p.clientY - start.clientY > Math.max(54, 1.4 * Math.abs(p.clientX - start.clientX));
+      resetDrag();
+      if (dismiss) { haptic("select"); zone.closest("dialog").close(); }
+    }, {...sig, passive:true});
+    zone.addEventListener("touchcancel", resetDrag, sig);
   });
 
   if (tgCan("6.1") && tg.BackButton && typeof tg.BackButton.onClick === "function") {
@@ -1564,7 +2068,30 @@ a:hover{text-decoration-color:var(--fg)}
     });
   }
 
+  // In-memory drafts never cross chat boundaries or leave the WebView.
+  const drafts = new Map();
+  let viewVersion = 0, submitting = false;
+  function draftKey(){ return state.activeConvId ? "chat:"+state.activeConvId : "new:" + (state.composeProject || ""); }
+  function changeTarget(nextKey){
+    ++viewVersion;
+    ++detailEpoch;
+    if (speechRec) {
+      const current=speechRec;
+      speechRec=null;
+      try {current.abort();}catch{}
+      state.recording=false;
+      el("btn-mic").classList.remove("recording");
+    }
+    state.autoFollowTriageId = "";
+    const input = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
+    if (input.value) drafts.set(draftKey(), input.value);
+    else drafts.delete(draftKey());
+    input.value = drafts.get(nextKey) || "";
+    autoGrowInput();
+  }
   function startNewChat(projectKey, autoFocus){
+    const fromThread=!!state.activeConvId;
+    changeTarget("new:" + (typeof projectKey === "string" ? projectKey : state.composeProject || ""));
     state.activeConvId = "";
     state.activeConvDetail = null;
     state.pendingNewReplyInActive = false;
@@ -1572,10 +2099,11 @@ a:hover{text-decoration-color:var(--fg)}
     if (typeof projectKey === "string") state.composeProject = projectKey;
     closeAllDialogs(null);
     render();
+    if(fromThread)chatCanvas.scrollTop=autoFocus||projectKey?0:homePosition;
     if (autoFocus) {
       const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
       if (!isTouch) {
-        const inp = document.getElementById("chat-input");
+        const inp = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
         if (inp) inp.focus();
       }
     }
@@ -1587,10 +2115,12 @@ a:hover{text-decoration-color:var(--fg)}
     return (chatCanvas.scrollHeight - chatCanvas.scrollTop - chatCanvas.clientHeight) < 140;
   }
   function scrollCanvasToBottom(smooth){
+    const version=viewVersion;
     requestAnimationFrame(() => {
+      if(version!==viewVersion || !state.activeConvId)return;
       try {
-        chatCanvas.scrollTo({ top: chatCanvas.scrollHeight, behavior: smooth ? "smooth" : "auto" });
-      } catch(_){
+        chatCanvas.scrollTo({ top: chatCanvas.scrollHeight, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+      } catch{
         chatCanvas.scrollTop = chatCanvas.scrollHeight;
       }
       state.pendingNewReplyInActive = false;
@@ -1626,6 +2156,9 @@ a:hover{text-decoration-color:var(--fg)}
     haptic("select");
     hideLiveBanner();
     const sameConv = state.activeConvId === targetId;
+    if(!state.activeConvId)homePosition=chatCanvas.scrollTop;
+    if (!sameConv) changeTarget("chat:"+targetId);
+    const version = ++viewVersion, ticket=++detailEpoch;
     state.activeConvId = targetId;
     if (!sameConv) {
       state.activeConvDetail = null;
@@ -1639,8 +2172,8 @@ a:hover{text-decoration-color:var(--fg)}
 
     if (canCallLiveApi()) {
       try {
-        const detail = await apiFetch("/api/conversation?id=" + encodeURIComponent(targetId));
-        if (state.activeConvId === targetId) {
+        const detail = await fetchDetail(targetId);
+        if (state.activeConvId === targetId && version === viewVersion && ticket===detailEpoch) {
           state.activeConvDetail = detail;
           if (detail.status === "running" && !state.runningSinceTs) state.runningSinceTs = Date.now();
           if (detail.status !== "running") state.runningSinceTs = 0;
@@ -1651,7 +2184,7 @@ a:hover{text-decoration-color:var(--fg)}
           scrollCanvasToBottom(false);
         }
       } catch(err){
-        showToast("Не удалось загрузить чат: " + err.message);
+        if (version === viewVersion && ticket===detailEpoch) showToast("Не удалось загрузить чат: " + err.message);
       }
     }
   }
@@ -1660,49 +2193,56 @@ a:hover{text-decoration-color:var(--fg)}
     const imgs = container.querySelectorAll("img[data-media-url]");
     for (const img of imgs) {
       const url = img.dataset.mediaUrl;
+      if (!img.isConnected) break;
       if (!url) continue;
       try {
         const blobUrl = await loadMediaBlobUrl(url);
         img.src = blobUrl;
-      } catch(_){
+      } catch{
         const btn = img.closest(".media-thumb");
         if (btn) btn.classList.add("hidden");
       }
     }
   }
 
-  function renderConvRowHtml(c, opts){
-    const id = convKey(c);
-    const isActive = state.activeConvId && (state.activeConvId === id);
-    const dotCls = statusDotClass(c.status);
-    const unread = isConvUnread(c);
-    const mainTag = c.is_main ? '<span class="row-tag main-tag">MAIN</span>' : "";
-    const newTag = unread && !isActive ? '<span class="row-tag new-tag">' + (c.status === "waiting" ? "Ждёт" : "Новое") + '</span>' : "";
-    const subParts = [];
-    if (!(opts && opts.hideProject) && c.project_label) subParts.push(c.project_label);
-    const preview = c.hint || c.reply_snippet || c.user_snippet || "";
-    if (preview) subParts.push(preview);
-    return '<button type="button" class="chat-row' + (isActive ? ' active-row' : '') + (unread ? ' is-unread' : '') + '" data-open-conv="' + esc(id) + '">' +
-      '<div class="row-main">' +
-        '<div class="row-top">' +
-          '<span class="dot ' + dotCls + '" title="' + esc(statusLabel(c.status)) + '"></span>' +
-          '<span class="row-title">' + esc(c.title || c.short_id) + '</span>' +
-          mainTag + newTag +
-        '</div>' +
-        (subParts.length ? '<div class="row-sub">' + esc(subParts.join(" · ")) + '</div>' : '') +
-      '</div>' +
-      '<div class="row-right">' +
-        '<span class="row-time">' + esc(c.elapsed || "") + '</span>' +
-        (unread ? '<span class="unread-dot' + (c.status === "waiting" ? ' warn' : '') + '" title="Новое"></span>' : '') +
-      '</div>' +
-    '</button>';
+  const folderIcon='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 10h18"/></svg>';
+  const pinIcon='<svg class="pin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" role="img" aria-label="Закреплён"><path d="M14 3l7 7-3 1-4 4v5L4 10h5l4-4zM9 15l-6 6"/></svg>';
+  const tone=key=>"tone-"+(Panel.hash(String(key||"general"))%7);
+  function putHtml(node,html){
+    if(node.renderKey===html)return;
+    const active=document.activeElement;
+    const prev=active instanceof HTMLElement && node.contains(active) ? active.dataset : null;
+    node.innerHTML=html;
+    node.renderKey=html;
+    if(prev) {
+      const key=["openConv","sbProj","filterProj","composeProj","homeFilter"].find(k=>prev[k]!==undefined);
+      if(key) Array.from(node.querySelectorAll("button")).find(b=>b.dataset[key]===prev[key])?.focus({preventScroll:true});
+    }
+  }
+  function renderConvRowHtml(c, opts={}){
+    const id=convKey(c);
+    const active=state.activeConvId===id && !!id;
+    const status=Panel.status(c.status);
+    const p=Panel.priority(c.priority || c.priority_level);
+    const priority=p?'<span class="rank '+p[0]+'">↑ '+p[1]+'</span>':"";
+    const tag='<span class="folder-tag '+tone(c.project_key)+'">'+folderIcon+'<span>'+esc(c.project_label||"Общее")+'</span></span>';
+    const preview=c.hint || c.reply_snippet || c.user_snippet || "";
+    const unread=!opts.preview && !active && isConvUnread(c) && status!=="waiting";
+    const start=opts.preview?'<div class="chat-row">':'<button type="button" class="chat-row'+(active?' active-row':'')+'" data-open-conv="'+esc(id)+'" aria-current="'+active+'">';
+    return start+'<span class="row-main"><span class="row-top">'+
+      ((c.pinned||c.is_main)?pinIcon:"")+'<span class="row-title">'+esc(c.title||c.short_id||"Чат")+'</span>'+
+      (unread?'<span class="unread-dot" role="img" aria-label="Новый ответ"></span>':'')+
+      '<span class="row-time">'+esc(c.elapsed)+'</span></span>'+
+      (preview?'<span class="row-sub">'+esc(preview)+'</span>':'')+
+      '<span class="row-meta">'+tag+priority+'<span class="status-tag '+status+'"><span class="dot sm '+statusDotClass(status)+'"></span>'+statusLabel(status)+'</span></span></span>'+
+      (opts.preview?'</div>':'</button>');
   }
 
   function renderTopHeader(){
     const d = state.data || {};
     const titleEl = document.getElementById("chat-header-title");
     const subEl = document.getElementById("chat-header-sub");
-    const livePill = document.getElementById("live-pill");
+
     const convs = d.conversations || [];
     const runN = convs.filter(c => c.status === "running").length;
     const waitN = convs.filter(c => c.status === "waiting").length;
@@ -1721,18 +2261,7 @@ a:hover{text-decoration-color:var(--fg)}
       navBadge.classList.toggle("hidden", badgeCount === 0);
     }
 
-    if (livePill) {
-      if (canCallLiveApi() && state.sseConnected) {
-        livePill.className = "live-pill on";
-        livePill.innerHTML = '<span class="dot sm ok"></span>Live';
-      } else if (canCallLiveApi()) {
-        livePill.className = "live-pill";
-        livePill.innerHTML = '<span class="dot sm warn pulse"></span>Синхр';
-      } else {
-        livePill.className = "live-pill";
-        livePill.innerHTML = '<span class="dot sm"></span>Снимок';
-      }
-    }
+    updateConnection();
 
     if (state.activeConvId) {
       const conv = findConv(state.activeConvId) || state.activeConvDetail;
@@ -1741,81 +2270,71 @@ a:hover{text-decoration-color:var(--fg)}
       subEl.textContent = parts.join(" · ") || (d.machine || "Antigravity");
     } else {
       titleEl.textContent = state.composeProject ? findProjectLabel(state.composeProject) : "Antigravity";
-      subEl.textContent = (d.machine ? d.machine + " · " : "") + (state.composeProject ? "Новый чат" : "Авто-триаж");
+      subEl.textContent = (d.machine ? d.machine + " · " : "") + (state.composeProject ? "Новый чат" : (d.machine ? "Авто" : "Автовыбор"));
     }
   }
 
   function renderHomeView(){
-    const d = state.data || {};
-    const convs = d.conversations || [];
-    const runN = convs.filter(c => c.status === "running").length;
-    const waitN = convs.filter(c => c.status === "waiting").length;
-    const unreadN = convs.filter(c => isConvUnread(c)).length;
-    const hasWs = Boolean(d.work_status && d.work_status.plain);
-
-    const statusLine = document.getElementById("home-status-line");
-    const bits = [];
-    if (runN > 0) bits.push('<span class="dot ok"></span> В работе <b>' + runN + '</b>');
-    if (waitN > 0) bits.push('<span class="dot warn"></span> Ждут <b>' + waitN + '</b>');
-    if (unreadN > 0) bits.push('Новых <b>' + unreadN + '</b>');
-    if (!bits.length) bits.push(esc(d.machine || "Antigravity") + ' · чатов: <b>' + convs.length + '</b>');
-    statusLine.innerHTML = bits.join(' &nbsp;·&nbsp; ');
-
-    const quickBox = document.getElementById("home-recent-box");
-    const quickSec = document.getElementById("home-recent-sec");
-    if (state.authDenied) {
-      quickSec.classList.remove("hidden");
-      quickBox.innerHTML = '<div class="lock-screen"><div>Открой приложение из Telegram-бота для защищённого живого доступа.</div></div>';
-      return;
+    const rows=state.data?.conversations || [];
+    const filters=[["all","Все"],["running","В работе"],["waiting","Ждут"],["error","Ошибки"]];
+    const statusLine=el("home-status-line");
+    statusLine.classList.toggle("hidden",!rows.length);
+    putHtml(statusLine,filters.map(([k,label])=>{
+      const n=k==="all"?rows.length:rows.filter(c=>c.status===k).length;
+      return '<button class="home-filter '+k+'" data-home-filter="'+k+'" aria-pressed="'+(homeFilter===k)+'">'+label+' <span>'+n+'</span></button>';
+    }).join(""));
+    const selected=rows.filter(c=>homeFilter==="all" || c.status===homeFilter);
+    const bucket=c=>c.pinned||c.is_main?0:isConvUnread(c)||c.status==="error"?1:c.status==="running"?2:3;
+    selected.sort((a,b)=>bucket(a)-bucket(b));
+    el("home-section-title").textContent=homeFilter==="all"?"Последние чаты":"Результаты";
+    const box=el("home-recent-box");
+    if(selected.length){
+      putHtml(box,selected.map(c=>renderConvRowHtml(c)).join(""));
+    }else if(rows.length){
+      putHtml(box,'<div class="empty">С этим статусом чатов нет<button class="btn" data-home-filter="all">Показать все</button></div>');
+    }else{
+      const message=invalidSnapshot?"Не удалось прочитать снимок":canCallLiveApi()||inTelegram?"Пока нет чатов":"Откройте панель в Telegram";
+      const tip=canCallLiveApi()||inTelegram?"Начните задачу или обновите список.":"Запустите мини-приложение с клавиатуры бота, чтобы загрузить переписку.";
+      const action=inTelegram||canCallLiveApi()?'<button class="btn primary" data-quick-action="refresh_app">Обновить чаты</button>':'';
+      putHtml(box,'<div class="empty"><strong>'+message+'</strong><span>'+tip+'</span>'+action+'</div>');
     }
-    if (!convs.length) {
-      quickSec.classList.remove("hidden");
-      quickBox.innerHTML =
-        '<div class="empty">' +
-          '<div>Список чатов ещё не загружен</div>' +
-          '<button type="button" class="btn primary sm" data-quick-action="refresh_app">Обновить чаты</button>' +
-        '</div>';
-    } else {
-      quickSec.classList.remove("hidden");
-      // Put unread / running first, then newest up to 5
-      const prioritized = convs.slice().sort((a, b) => {
-        const ra = isConvUnread(a) ? 0 : (a.status === "running" ? 1 : 2);
-        const rb = isConvUnread(b) ? 0 : (b.status === "running" ? 1 : 2);
-        return ra - rb;
-      });
-      quickBox.innerHTML = prioritized.slice(0, 5).map(c => renderConvRowHtml(c)).join("");
-    }
-
-    const wsSub = document.getElementById("sug-work-sub");
-    if (wsSub) wsSub.textContent = hasWs ? (d.work_status.updated_label || "Готов к копированию") : "Собрать из почты и TG";
   }
 
   function renderChatThread(){
     const conv = findConv(state.activeConvId);
     const det = state.activeConvDetail;
-    const merged = Object.assign({}, conv || {}, det || {});
+    const merged = {...conv, ...det};
     const metaEl = document.getElementById("thread-meta-pill");
     const msgsEl = document.getElementById("thread-messages");
-    if (!merged.id && !merged.short_id) return;
+    if (!merged.id && !merged.short_id) {
+      msgsEl.replaceChildren();
+      msgsEl.renderKey = "";
+      metaEl.textContent = "Загружаем чат…";
+      return;
+    }
 
-    const totalTurns = (det && det.total_turns) || 0;
+    const totalTurns = Number.isSafeInteger(det?.total_turns) ? det.total_turns : 0;
     metaEl.innerHTML =
       '<span class="dot ' + statusDotClass(merged.status) + '"></span>' +
       '<span>' + esc(merged.project_label || "Общее") + ' · ' + esc(statusLabel(merged.status)) +
       (merged.elapsed ? ' · ' + esc(merged.elapsed) : '') +
       (totalTurns > 0 ? ' · ' + totalTurns + ' сообщ.' : '') + '</span>';
 
+    const key = JSON.stringify([state.activeConvId, merged.status, merged.last_reply, merged.hint,
+      merged.user_snippet, merged.reply_snippet, merged.recent_user_turns,
+      merged.turns, merged.dispatched_children, merged.live_activity, merged.pending_ui_question]);
+    if (msgsEl.renderKey === key) return;
     state.codeBlocks = [];
     state.msgRawTexts = [];
 
     const turns = [];
     if (det && Array.isArray(det.turns) && det.turns.length) {
       det.turns.forEach(t => {
-        if (t && t.text) turns.push({
+        if (t && (t.text || t.media?.length)) turns.push({
           role: t.role === "user" ? "user" : "assistant",
-          text: String(t.text),
+          text: String(t.text || ""),
           created_at: t.created_at || "",
-          media: Array.isArray(t.media) ? t.media : []
+          media: Array.isArray(t.media) ? t.media.filter(m=>m && Panel.media(m.url)) : []
         });
       });
     } else {
@@ -1831,7 +2350,7 @@ a:hover{text-decoration-color:var(--fg)}
       : (conv && Array.isArray(conv.dispatched_children) ? conv.dispatched_children : []);
     if (children.length) {
       html += '<div class="dispatch-card"><div class="dispatch-card-label">Передано в работу</div>';
-      children.forEach(ch => {
+      children.filter(Panel.record).forEach(ch => {
         html += '<button type="button" class="dispatch-child-btn" data-open-conv="' + esc(ch.id || ch.short_id) + '">' +
           '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500">' + esc(ch.title || ch.short_id) + '</span>' +
           '<span class="row-tag">' + esc(ch.project || "Открыть") + ' →</span>' +
@@ -1897,6 +2416,7 @@ a:hover{text-decoration-color:var(--fg)}
       '</div>';
     }
     msgsEl.innerHTML = html;
+    msgsEl.renderKey = key;
     if (canCallLiveApi()) hydrateThreadMedia(msgsEl);
     updateJumpButton();
   }
@@ -1906,23 +2426,23 @@ a:hover{text-decoration-color:var(--fg)}
     const convs = d.conversations || [];
     const projects = d.projects || [];
 
-    document.querySelectorAll("[data-sb-filter]").forEach(b => {
+    elements("[data-sb-filter]").forEach(b => {
       b.setAttribute("aria-pressed", b.dataset.sbFilter === state.sidebarFilter ? "true" : "false");
     });
 
-    const counts = {};
+    const counts = Object.create(null);
     convs.forEach(c => {
       const k = c.project_key || "general";
       counts[k] = (counts[k] || 0) + 1;
     });
     const projBar = document.getElementById("sidebar-proj-pills");
     const activeProjects = projects.filter(p => (counts[p.key] || 0) > 0 || p.key === state.sidebarProject);
-    projBar.innerHTML =
+    putHtml(projBar,
       '<button type="button" class="pill" data-sb-proj="all" aria-pressed="' + (state.sidebarProject === "all" ? "true" : "false") + '">Все папки</button>' +
       activeProjects.map(p =>
         '<button type="button" class="pill" data-sb-proj="' + esc(p.key) + '" aria-pressed="' + (state.sidebarProject === p.key ? "true" : "false") + '">' +
-        esc(p.label) + (counts[p.key] ? ' · ' + counts[p.key] : '') + '</button>'
-      ).join("");
+        '<span class="folder-swatch '+tone(p.key)+'"></span><span class="pill-label">'+esc(p.label)+'</span>'+ (counts[p.key] ? ' · ' + counts[p.key] : '') + '</button>'
+      ).join(""));
 
     const projNewBtn = document.getElementById("sidebar-new-in-proj");
     if (state.sidebarProject !== "all") {
@@ -1932,25 +2452,16 @@ a:hover{text-decoration-color:var(--fg)}
       projNewBtn.classList.add("hidden");
     }
 
-    const q = state.search.trim().toLowerCase();
-    const filtered = convs.filter(c => {
-      if (state.sidebarProject !== "all" && (c.project_key || "general") !== state.sidebarProject) return false;
-      if (state.sidebarFilter === "running" && c.status !== "running") return false;
-      if (state.sidebarFilter === "waiting" && c.status !== "waiting") return false;
-      if (state.sidebarFilter === "unread" && !isConvUnread(c)) return false;
-      if (!q) return true;
-      const hay = [c.title, c.project_label, c.hint, c.user_snippet, c.reply_snippet, c.short_id].join(" ").toLowerCase();
-      return hay.includes(q);
-    });
-
+    const filtered=convs.filter(c=>Panel.matches(c,state.search,state.sidebarFilter,state.sidebarProject,isConvUnread(c)));
+    el("matches").textContent="Найдено чатов — "+filtered.length;
     const listEl = document.getElementById("tasks-list");
     if (!filtered.length) {
       if (!convs.length) {
-        listEl.innerHTML =
+        listEl.renderKey=""; listEl.innerHTML =
           '<div class="empty"><div>Чаты не загружены</div>' +
           '<button type="button" class="btn primary sm" data-quick-action="refresh_app">Обновить</button></div>';
       } else {
-        listEl.innerHTML = '<div class="empty">По фильтру чатов нет</div>';
+        listEl.renderKey=""; listEl.innerHTML = '<div class="empty">Нет подходящих чатов<button class="btn" id="clear-filters">Сбросить фильтры</button></div>';
       }
       return;
     }
@@ -1964,47 +2475,47 @@ a:hover{text-decoration-color:var(--fg)}
       else history.push(c);
     });
 
-    const hideProj = state.sidebarProject !== "all";
+
     let html = "";
     if (pinned.length) {
       html += '<div class="drawer-group"><div class="drawer-group-title"><span>Закреплённые</span><span>' + pinned.length + '</span></div>' +
-        '<div class="list-box">' + pinned.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div></div>';
+        '<div class="list-box">' + pinned.map(c => renderConvRowHtml(c)).join("") + '</div></div>';
     }
     if (active.length) {
       html += '<div class="drawer-group"><div class="drawer-group-title"><span>В работе и новые</span><span>' + active.length + '</span></div>' +
-        '<div class="list-box">' + active.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div></div>';
+        '<div class="list-box">' + active.map(c => renderConvRowHtml(c)).join("") + '</div></div>';
     }
     if (history.length) {
       html += '<div class="drawer-group"><div class="drawer-group-title"><span>История</span><span>' + history.length + '</span></div>' +
-        '<div class="list-box">' + history.map(c => renderConvRowHtml(c, { hideProject: hideProj })).join("") + '</div></div>';
+        '<div class="list-box">' + history.map(c => renderConvRowHtml(c)).join("") + '</div></div>';
     }
-    listEl.innerHTML = html;
+    putHtml(listEl,html);
   }
 
   function renderProjectsSheet(){
     const d = state.data || {};
     const convs = d.conversations || [];
     const projects = d.projects || [];
-    const counts = {};
+    const counts = Object.create(null);
     convs.forEach(c => {
       const k = c.project_key || "general";
       counts[k] = (counts[k] || 0) + 1;
     });
     const folderSvg = '<svg class="proj-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
-    const sorted = projects.slice().sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0));
+    const query=Panel.normalize(field("project-search").value);
+    const sorted = projects.filter(p=>Panel.normalize(p.label+" "+p.key).includes(query)).sort((a, b) => (counts[b.key] || 0) - (counts[a.key] || 0));
     const box = document.getElementById("projects-list-box");
-    box.innerHTML = sorted.map(p => {
+    putHtml(box,sorted.map(p => {
       const n = counts[p.key] || 0;
       return '<div class="proj-row">' +
-        '<button type="button" class="proj-main" data-compose-proj="' + esc(p.key) + '">' +
-          folderSvg +
+        '<button type="button" class="proj-main" data-filter-proj="' + esc(p.key) + '">' +
+          '<span class="proj-tint '+tone(p.key)+'">'+folderSvg+'</span>'+
           '<span class="proj-name">' + esc(p.label) + '</span>' +
         '</button>' +
-        (n > 0
-          ? '<button type="button" class="pill" data-filter-proj="' + esc(p.key) + '">Чаты · ' + n + '</button>'
-          : '<button type="button" class="pill" data-compose-proj="' + esc(p.key) + '">＋ Чат</button>') +
+        '<span class="muted">' + n + '</span>' +
+        '<button type="button" class="pill" data-compose-proj="' + esc(p.key) + '" aria-label="Новый чат · ' + esc(p.label) + '">＋ Чат</button>' +
       '</div>';
-    }).join("");
+    }).join("") || '<div class="empty">Нет проектов</div>');
   }
 
   function renderWorkStatus(ws){
@@ -2013,6 +2524,7 @@ a:hover{text-decoration-color:var(--fg)}
     document.getElementById("ws-content").classList.toggle("hidden", !hasWs);
     const navDot = document.getElementById("nav-work-dot");
     if (navDot) navDot.classList.toggle("hidden", !hasWs);
+    el("btn-copy-ws").classList.toggle("hidden",!hasWs);
     if (!hasWs) return;
     document.getElementById("ws-meta").textContent = [ws.updated_label, ws.machine].filter(Boolean).join(" · ") || "Актуальный статус";
     document.getElementById("ws-body").textContent = ws.plain;
@@ -2021,7 +2533,7 @@ a:hover{text-decoration-color:var(--fg)}
   function renderComposerTarget(){
     const pill = document.getElementById("compose-dest-pill");
     const clearBtn = document.getElementById("compose-dest-clear");
-    const input = document.getElementById("chat-input");
+    const input = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     const folderIco = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
     if (state.activeConvId) {
       const conv = findConv(state.activeConvId) || state.activeConvDetail;
@@ -2050,7 +2562,7 @@ a:hover{text-decoration-color:var(--fg)}
     if (el) el.setAttribute("aria-checked", checked ? "true" : "false");
   }
   function getSegValue(id){
-    const active = document.querySelector("#" + id + ' button[aria-pressed="true"]');
+    const active = /** @type {HTMLButtonElement} */ (document.querySelector("#" + id + ' button[aria-pressed="true"]'));
     return active ? active.dataset.val : "";
   }
   function getSwitch(id){
@@ -2058,15 +2570,15 @@ a:hover{text-decoration-color:var(--fg)}
     return Boolean(el && el.getAttribute("aria-checked") === "true");
   }
   function setPair(rangeId, numId, val){
-    const r = document.getElementById(rangeId);
-    const n = document.getElementById(numId);
+    const r = field(rangeId);
+    const n = field(numId);
     if (r) r.value = String(val);
     if (n) n.value = String(val);
   }
 
   function syncPresetButtons(presetKey){
     const active = String(presetKey || "");
-    document.querySelectorAll("[data-preset]").forEach(b => {
+    elements("[data-preset]").forEach(b => {
       b.setAttribute("aria-pressed", active && b.dataset.preset === active ? "true" : "false");
     });
   }
@@ -2088,9 +2600,9 @@ a:hover{text-decoration-color:var(--fg)}
   }
 
   function collectSettingsPatch(){
-    const prune = parseInt(document.getElementById("num-prune").value, 10);
-    const thresh = parseFloat(document.getElementById("num-thresh").value);
-    const awayMin = parseInt(document.getElementById("num-away").value, 10);
+    const prune = parseInt(field("num-prune").value, 10);
+    const thresh = parseFloat(field("num-thresh").value);
+    const awayMin = parseInt(field("num-away").value, 10);
     return {
       notify_mode: getSegValue("set-notify") || "muted",
       digest_mode: getSegValue("set-digest") || "brief",
@@ -2109,6 +2621,7 @@ a:hover{text-decoration-color:var(--fg)}
 
   function render(){
     const d = state.data;
+    if(state.authDenied){updateConnection();return;}
     if (d) {
       const vf = document.getElementById("ver-footer");
       if (vf) vf.textContent = "v" + (d.version || state.version) + " · " + (d.machine || "Bridge");
@@ -2134,18 +2647,23 @@ a:hover{text-decoration-color:var(--fg)}
     syncBackButton();
   }
 
-  let refreshInFlight = false;
+  let refreshInFlight = false, refreshQueued = false;
   async function refreshState(silent){
-    if (refreshInFlight) return;
+    if(ac.signal.aborted || state.authDenied || (canCallLiveApi() && !navigator.onLine))return;
+    if (refreshInFlight) { refreshQueued = true; return; }
     if (canCallLiveApi()) {
       refreshInFlight = true;
       try {
+        const writesAtStart=settingsVersion;
         const nextData = await apiFetch("/api/state");
+        if (state.authDenied || ac.signal.aborted) return;
+        disconnected=false;
+        if(writesAtStart!==settingsVersion && state.data)nextData.settings=state.data.settings;
         const hadBaseline = Object.keys(state.seen).length > 0;
         if (!hadBaseline && Array.isArray(nextData.conversations)) {
           nextData.conversations.forEach(c => {
             const k = convKey(c);
-            if (k) state.seen[k] = convSig(c);
+            if (k) state.seen[Panel.hash(k)] = convSig(c);
           });
           saveSeenMap(state.seen);
         }
@@ -2156,7 +2674,6 @@ a:hover{text-decoration-color:var(--fg)}
           state.deepLinkApplied = true;
           const match = findConv(initialConvParam);
           if (match) {
-            refreshInFlight = false;
             await openConversation(convKey(match), { forceScroll: true });
             return;
           }
@@ -2167,7 +2684,9 @@ a:hover{text-decoration-color:var(--fg)}
           const prevStep = (state.activeConvDetail && state.activeConvDetail.last_reply_step) || 0;
           const prevTurnsLen = (state.activeConvDetail && Array.isArray(state.activeConvDetail.turns)) ? state.activeConvDetail.turns.length : 0;
           try {
-            const nextDet = await apiFetch("/api/conversation?id=" + encodeURIComponent(state.activeConvId));
+            const version = viewVersion,ticket=++detailEpoch;
+            const nextDet = await fetchDetail(state.activeConvId);
+            if (version !== viewVersion || ticket!==detailEpoch) return;
             state.activeConvDetail = nextDet;
             if (nextDet.status === "running" && !state.runningSinceTs) state.runningSinceTs = Date.now();
             if (nextDet.status !== "running") state.runningSinceTs = 0;
@@ -2178,8 +2697,7 @@ a:hover{text-decoration-color:var(--fg)}
                 Array.isArray(nextDet.dispatched_children) && nextDet.dispatched_children.length === 1) {
               const targetChild = nextDet.dispatched_children[0];
               state.autoFollowTriageId = "";
-              refreshInFlight = false;
-              showToast("Передано в «" + (targetChild.title || "чат") + "»");
+                showToast("Передано в «" + (targetChild.title || "чат") + "»");
               await openConversation(targetChild.id || targetChild.short_id, { forceScroll: true });
               return;
             }
@@ -2192,7 +2710,7 @@ a:hover{text-decoration-color:var(--fg)}
               if (wasNearBottom) scrollCanvasToBottom(true);
               else { state.pendingNewReplyInActive = true; updateJumpButton(); }
             }
-          } catch(_){
+          } catch{
             render();
           }
         } else {
@@ -2200,10 +2718,17 @@ a:hover{text-decoration-color:var(--fg)}
         }
         if (!silent) showToast("Обновлено");
         return;
-      } catch(err){
-        if (!silent) showToast("Ошибка: " + err.message);
+      } catch{
+        disconnected=true;
+        updateConnection();
+        if (!silent && !ac.signal.aborted) showToast("Обновить не удалось");
+        return;
       } finally {
         refreshInFlight = false;
+        if (refreshQueued && !ac.signal.aborted && !state.authDenied) {
+          refreshQueued = false;
+          queueMicrotask(() => refreshState(true));
+        }
       }
     }
 
@@ -2213,7 +2738,7 @@ a:hover{text-decoration-color:var(--fg)}
       if (Object.keys(state.seen).length === 0) {
         (snap.conversations || []).forEach(c => {
           const k = convKey(c);
-          if (k) state.seen[k] = convSig(c);
+          if (k) state.seen[Panel.hash(k)] = convSig(c);
         });
         saveSeenMap(state.seen);
       }
@@ -2238,6 +2763,11 @@ a:hover{text-decoration-color:var(--fg)}
         conversations: []
       };
     }
+    if(!state.deepLinkApplied && initialConvParam && findConv(initialConvParam)){
+      state.deepLinkApplied=true;
+      await openConversation(convKey(findConv(initialConvParam)),{forceScroll:true});
+      return;
+    }
     render();
   }
 
@@ -2252,33 +2782,34 @@ a:hover{text-decoration-color:var(--fg)}
     });
   }
   async function connectLiveStream(){
-    if (!canCallLiveApi() || sseRunning) return;
+    if (!canCallLiveApi() || sseRunning || !navigator.onLine || state.authDenied) return;
     sseRunning = true;
     let retryMs = 1500;
-    while (!ac.signal.aborted) {
+    while (!ac.signal.aborted && !state.authDenied && navigator.onLine) {
       let reader = null;
       try {
+        streamController=new AbortController();
         const resp = await fetch("/api/events", {
+          ...fetchPolicy,
           headers: buildAuthHeaders({"Accept": "text/event-stream"}),
-          signal: ac.signal
+          signal: streamController.signal
         });
         if (resp.status === 401 || resp.status === 403) {
           state.sseConnected = false;
-          state.authDenied = true;
-          render();
+          denyAccess();
           break;
         }
-        if (!resp.ok || !resp.body) throw new Error("SSE " + resp.status);
+        if (!resp.ok || !resp.body || !resp.headers.get("content-type")?.includes("text/event-stream")) throw new Error("SSE " + resp.status);
         state.sseConnected = true;
-        retryMs = 1500;
         renderTopHeader();
 
         reader = resp.body.getReader();
         const decoder = new TextDecoder();
         let buf = "";
-        while (!ac.signal.aborted) {
+        while (!ac.signal.aborted && !state.authDenied && navigator.onLine) {
           const { value, done } = await reader.read();
           if (done) break;
+          retryMs = 1500;
           buf += decoder.decode(value, { stream: true });
           if (buf.length > 524288) {
             buf = buf.slice(-65536);
@@ -2290,6 +2821,7 @@ a:hover{text-decoration-color:var(--fg)}
             if (!dataLine) continue;
             try {
               const evt = JSON.parse(dataLine.slice(5).trim());
+              if (state.authDenied || ac.signal.aborted) break;
               if (evt && evt.type === "reply" && evt.conv_id && evt.conv_id !== state.activeConvId) {
                 showLiveBanner(evt.conv_id, evt.title, evt.preview);
               }
@@ -2298,23 +2830,27 @@ a:hover{text-decoration-color:var(--fg)}
                 state.autoFollowTriageId = "";
                 const ch = evt.children[0];
                 showToast("Передано в «" + (ch.title || "чат") + "»");
+                const version=viewVersion;
                 await refreshState(true);
+                if (version!==viewVersion || state.authDenied) continue;
                 await openConversation(ch.id || ch.short_id, { forceScroll: true });
                 continue;
               }
               refreshState(true);
-            } catch(_){}
+            } catch{}
           }
         }
-      } catch(_){
+      } catch{
         state.sseConnected = false;
         renderTopHeader();
       } finally {
+        state.sseConnected = false;
+        renderTopHeader();
         if (reader) {
-          try { await reader.cancel(); } catch(_){}
+          try { await reader.cancel(); } catch{}
         }
       }
-      if (ac.signal.aborted || state.authDenied) break;
+      if (ac.signal.aborted || state.authDenied || !navigator.onLine) break;
       await sleepAbortable(retryMs);
       retryMs = Math.min(12000, retryMs * 1.6);
     }
@@ -2322,23 +2858,23 @@ a:hover{text-decoration-color:var(--fg)}
   }
 
   function autoGrowInput(){
-    const el = document.getElementById("chat-input");
+    const el = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     if (!el) return;
     el.style.height = "auto";
     el.style.height = Math.min(132, Math.max(24, el.scrollHeight)) + "px";
     updateSendEnabled();
   }
   function updateSendEnabled(){
-    const el = document.getElementById("chat-input");
-    const btn = document.getElementById("btn-send");
-    if (btn && el) btn.disabled = !el.value.trim();
+    const el = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
+    const btn = /** @type {HTMLButtonElement} */ (document.getElementById("btn-send"));
+    if (btn && el) btn.disabled = submitting || !el.value.trim() || !navigator.onLine || state.authDenied;
   }
 
   async function submitComposer(overrideText){
-    const input = document.getElementById("chat-input");
+    const input = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     const prompt = String(overrideText != null ? overrideText : input.value).trim();
-    if (!prompt) return;
-
+    if (!prompt || submitting || state.authDenied) return;
+    const key = draftKey(), original = input.value;
     let payload;
     if (state.activeConvId) {
       payload = { action: "followup", conv_id: state.activeConvId, prompt };
@@ -2349,43 +2885,36 @@ a:hover{text-decoration-color:var(--fg)}
     }
 
     haptic("impact");
-    if (overrideText == null) {
-      input.value = "";
-      autoGrowInput();
-    }
-
-    if (canCallLiveApi() && state.activeConvId) {
-      if (!state.activeConvDetail) state.activeConvDetail = { id: state.activeConvId, turns: [] };
-      if (!Array.isArray(state.activeConvDetail.turns)) state.activeConvDetail.turns = [];
-      state.activeConvDetail.turns.push({ role: "user", text: prompt, created_at: new Date().toISOString() });
-      state.activeConvDetail.status = "running";
-      state.runningSinceTs = Date.now();
-      renderChatThread();
-      scrollCanvasToBottom(true);
-    }
-
+    submitting = true;
+    input.closest(".composer-pill").setAttribute("aria-busy", "true");
+    updateSendEnabled();
     try {
       const res = await sendViaTelegramOrApi(payload);
+      if (overrideText == null) {
+        if (drafts.get(key) === original) drafts.delete(key);
+        if (key === draftKey() && input.value === original) { input.value = ""; autoGrowInput(); }
+      }
       showToast("Отправлено");
       if (canCallLiveApi()) {
-        if (!state.activeConvId && res && res.conv_id) {
-          if (payload.action === "triage") state.autoFollowTriageId = res.conv_id;
-          state.runningSinceTs = Date.now();
-          await refreshState(true);
+        if (key === draftKey() && !state.activeConvId && res && res.conv_id) {
           await openConversation(res.conv_id, { forceScroll: true });
-        } else {
-          setTimeout(() => refreshState(true), 700);
+          if (payload.action === "triage" && state.activeConvId === res.conv_id) state.autoFollowTriageId = res.conv_id;
         }
+        refreshState(true);
       }
     } catch(err){
       showToast(err.message);
+    } finally {
+      submitting = false;
+      input.closest(".composer-pill").removeAttribute("aria-busy");
+      updateSendEnabled();
     }
   }
 
   let speechRec = null;
   function toggleVoiceDictation(){
     const btn = document.getElementById("btn-mic");
-    const input = document.getElementById("chat-input");
+    const input = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       input.focus();
@@ -2393,41 +2922,46 @@ a:hover{text-decoration-color:var(--fg)}
       return;
     }
     if (state.recording && speechRec) {
-      try { speechRec.stop(); } catch(_){}
+      try { speechRec.stop(); } catch{}
       state.recording = false;
       btn.classList.remove("recording");
       return;
     }
     try {
       speechRec = new SR();
+      const session=speechRec;
       speechRec.lang = "ru-RU";
       speechRec.interimResults = true;
       speechRec.continuous = false;
       const baseText = input.value.trim();
       speechRec.onstart = () => {
+        if(session!==speechRec)return;
         state.recording = true;
         btn.classList.add("recording");
         haptic("impact");
         showToast("Слушаю…");
       };
       speechRec.onresult = ev => {
+        if(session!==speechRec)return;
         let transcript = "";
         for (let i = 0; i < ev.results.length; i++) transcript += ev.results[i][0].transcript;
         input.value = (baseText ? baseText + " " : "") + transcript.trim();
         autoGrowInput();
       };
       speechRec.onerror = () => {
+        if(session!==speechRec)return;
         state.recording = false;
         btn.classList.remove("recording");
         input.focus();
         showToast("Нажми микрофон на клавиатуре телефона");
       };
       speechRec.onend = () => {
+        if(session!==speechRec)return;
         state.recording = false;
         btn.classList.remove("recording");
       };
       speechRec.start();
-    } catch(_){
+    } catch{
       state.recording = false;
       btn.classList.remove("recording");
       input.focus();
@@ -2437,13 +2971,46 @@ a:hover{text-decoration-color:var(--fg)}
 
   // Swipe gestures for sidebar drawer
   let touchStartX = 0, touchStartY = 0, touchCanOpen = false, touchInSidebar = false;
+  let pull=false, pullReady=false, swipeTab=-1, swipeGallery=false;
+  function resetPull(){
+    pull=pullReady=swipeGallery=false;
+    swipeTab=-1;
+    el("pull-hint").classList.add("hidden");
+    chatCanvas.style.removeProperty("transform");
+    chatCanvas.classList.remove("pulling");
+  }
+  document.addEventListener("touchcancel",resetPull,sig);
+  document.addEventListener("touchmove",e=>{
+    if(!pull || e.touches.length!==1)return;
+    const dx=e.touches[0].clientX-touchStartX,dy=e.touches[0].clientY-touchStartY;
+    if(dy<-3 || chatCanvas.scrollTop>0 || Math.abs(dx)>Math.abs(dy)+8){resetPull();return;}
+    if(dy<5)return;
+    if(e.cancelable)e.preventDefault();
+    const ready=dy>=78;
+    if(ready&&!pullReady)haptic("select");
+    pullReady=ready;
+    const hint=el("pull-hint");
+    hint.classList.remove("hidden");
+    hint.textContent=ready?"Отпустите для обновления":"Потяните вниз";
+    if(!reduced()){
+      chatCanvas.classList.add("pulling");
+      chatCanvas.style.transform="translate3d(0,"+Math.min(62,dy*.48)+"px,0)";
+    }
+  },{...sig,passive:false});
+  function resetSwipe(){ touchCanOpen = touchInSidebar = false; }
+  document.addEventListener("touchcancel", resetSwipe, sig);
   document.addEventListener("touchstart", e => {
+    resetSwipe();resetPull();
     if (!e.touches || e.touches.length !== 1) return;
     const t = e.touches[0];
     touchStartX = t.clientX;
     touchStartY = t.clientY;
-    const inHScroll = Boolean(e.target && e.target.closest && e.target.closest(".h-scroll,.table-wrap,pre"));
-    touchCanOpen = !anyDialogOpen() && !inHScroll && touchStartX >= 22 && touchStartX <= (window.innerWidth * 0.72);
+    const inHScroll = Boolean(closest(e,".h-scroll,.table-wrap,pre,input,textarea,select,video,.media-thumb,[contenteditable]"));
+    if(inHScroll || window.getSelection()?.isCollapsed===false)return;
+    pull=!anyDialogOpen() && !!closest(e,"#chat-canvas") && chatCanvas.scrollTop<=0 && !refreshInFlight;
+    if(closest(e,".sheet-body")&&!closest(e,".setting-ctrl"))swipeTab=tabs.findIndex(d=>d.open);
+    swipeGallery=lightboxDialog.open && !!closest(e,".lightbox-stage:not(.zoomed)");
+    touchCanOpen = !anyDialogOpen() && !inHScroll && touchStartX >= 8 && touchStartX <= (window.innerWidth * 0.55);
     touchInSidebar = Boolean(sidebarDialog && sidebarDialog.open && !inHScroll);
   }, { passive: true, signal: ac.signal });
 
@@ -2452,12 +3019,19 @@ a:hover{text-decoration-color:var(--fg)}
     const t = e.changedTouches[0];
     const dx = t.clientX - touchStartX;
     const dy = t.clientY - touchStartY;
+    const shouldRefresh=pullReady && dy>=78 && dy>Math.abs(dx)*1.6 && chatCanvas.scrollTop<=0 && !anyDialogOpen();
+    const tab=swipeTab,mediaSwipe=swipeGallery;
+    resetPull();
+    if(shouldRefresh){resetSwipe();refreshPanel();return;}
     if (Math.abs(dx) < 58 || Math.abs(dx) < Math.abs(dy) * 1.65) {
       touchCanOpen = false;
       touchInSidebar = false;
       return;
     }
-    if (touchCanOpen && dx > 58) {
+    if(mediaSwipe && lightboxDialog.open){showMedia(mediaIndex+(dx<0?1:-1));}
+    else if(tab>0 && tabs[tab].open && tabs[tab+(dx<0?1:-1)]){
+      haptic("select");openDialog(tabs[tab+(dx<0?1:-1)]);
+    }else if (touchCanOpen && dx > 58) {
       haptic("select");
       openDialog(sidebarDialog);
     } else if (touchInSidebar && dx < -58) {
@@ -2499,6 +3073,45 @@ a:hover{text-decoration-color:var(--fg)}
   document.getElementById("work-close").addEventListener("click", () => closeAllDialogs(null), sig);
   document.getElementById("settings-close").addEventListener("click", () => closeAllDialogs(null), sig);
   document.getElementById("reader-close").addEventListener("click", () => closeAllDialogs(null), sig);
+  let gallery = [], mediaIndex = 0, mediaRequest = 0;
+  const fullImage = /** @type {HTMLImageElement} */ (document.getElementById("lightbox-img"));
+  async function showMedia(index){
+    if (!gallery.length) return;
+    const seq = ++mediaRequest;
+    mediaIndex = (index + gallery.length) % gallery.length;
+    const item = gallery[mediaIndex].dataset;
+    const cap = document.getElementById("lightbox-cap");
+    cap.textContent = (mediaIndex+1) + "/" + gallery.length + " · " + (item.lightboxCap || "Изображение");
+    fullImage.parentElement.classList.remove("zoomed");
+    fullImage.parentElement.scrollTo(0,0);
+    fullImage.setAttribute("aria-pressed","false");
+    fullImage.removeAttribute("src");
+    fullImage.alt = "Загрузка…";
+    for (const id of ["media-prev","media-next"]) document.getElementById(id).hidden = gallery.length < 2;
+    try {
+      const url = await loadMediaBlobUrl(item.lightboxUrl);
+      if (seq === mediaRequest && lightboxDialog.open) {
+        fullImage.src = url;
+        fullImage.alt = item.lightboxCap || "Предпросмотр";
+      }
+    } catch { if (seq === mediaRequest) fullImage.alt = "Не удалось открыть изображение"; }
+  }
+  lightboxDialog.addEventListener("close", () => { ++mediaRequest; gallery = []; fullImage.removeAttribute("src"); }, sig);
+  fullImage.addEventListener("click", () => {
+    const stage=fullImage.parentElement;
+    const zoom=stage.classList.toggle("zoomed");
+    fullImage.setAttribute("aria-pressed",String(zoom));
+    if(zoom)stage.scrollTo((stage.scrollWidth-stage.clientWidth)/2,(stage.scrollHeight-stage.clientHeight)/2);
+  }, sig);
+  fullImage.addEventListener("keydown",e=>{
+    if(e.code==="Space"||e.code==="Enter"){e.preventDefault();fullImage.click();}
+  },sig);
+  document.getElementById("media-prev").addEventListener("click", () => showMedia(mediaIndex-1), sig);
+  document.getElementById("media-next").addEventListener("click", () => showMedia(mediaIndex+1), sig);
+  lightboxDialog.addEventListener("keydown", e => {
+    if (e.code === "ArrowRight") showMedia(mediaIndex+1);
+    if (e.code === "ArrowLeft") showMedia(mediaIndex-1);
+  }, sig);
   document.getElementById("lightbox-close").addEventListener("click", () => lightboxDialog.close(), sig);
 
   document.getElementById("reader-font-dec").addEventListener("click", () => { haptic("select"); applyReaderFontSize(state.readerSize - 1); }, sig);
@@ -2519,45 +3132,83 @@ a:hover{text-decoration-color:var(--fg)}
     startNewChat("", false);
   }, sig);
 
-  document.getElementById("btn-refresh").addEventListener("click", async () => {
-    haptic("select");
-    if (canCallLiveApi()) {
-      refreshState(false);
-    } else {
-      try {
-        await sendViaTelegramOrApi({ action: "refresh_app" });
-        showToast("Обновляю снимок в Telegram…");
-      } catch(_){
-        refreshState(false);
-      }
+  let manualBusy=false;
+  async function refreshPanel(){
+    if(manualBusy || state.authDenied || !navigator.onLine){
+      updateConnection();return;
     }
-  }, sig);
-
-  document.getElementById("btn-theme").addEventListener("click", () => {
-    state.themeManual = true;
     haptic("select");
-    applyTheme(state.theme === "dark" ? "light" : "dark");
-    if (!inTelegram) saveSavedTheme(state.theme);
-  }, sig);
+    manualBusy=true;
+    el("btn-refresh").setAttribute("aria-busy","true");
+    try {
+      if(canCallLiveApi()){
+        await refreshState(false);
+        connectLiveStream();
+      } else if(inTelegram) {
+        if(field("chat-input").value || drafts.size || state.settingsDirty){
+          if(!window.confirm("Обновление закроет панель. Несохранённые черновики будут потеряны. Продолжить?"))return;
+        }
+        await sendViaTelegramOrApi({action:"refresh_app"});
+        showToast("Запрошен новый снимок");
+      } else {
+        showToast("Обновите снимок в Telegram");
+      }
+    } catch {showToast("Откройте панель с клавиатуры бота");}
+    finally {manualBusy=false;el("btn-refresh").removeAttribute("aria-busy");}
+  }
+  el("btn-refresh").addEventListener("click",refreshPanel,sig);
+  el("retry").addEventListener("click",refreshPanel,sig);
+  window.addEventListener("offline",()=>{
+    streamController?.abort();
+    state.sseConnected=false;
+    updateConnection();
+  },sig);
+  window.addEventListener("online",()=>{
+    updateConnection();
+    if(canCallLiveApi()&&!state.authDenied){refreshState(true);connectLiveStream();}
+  },sig);
+  el("btn-theme").addEventListener("click",()=>{
+    local.theme=state.theme==="dark"?"light":"dark";
+    paintLocal();haptic("select");
+  },sig);
+  el("theme-mode").addEventListener("click",e=>{
+    const mode=closest(e,"[data-val]")?.dataset.val;
+    if(!mode)return;
+    local.theme=mode;paintLocal();haptic("select");
+  },sig);
+  el("sw-compact").addEventListener("click",()=>{local.compact=!local.compact;paintLocal();haptic("select");},sig);
+  el("sw-haptic").addEventListener("click",()=>{local.haptics=!local.haptics;paintLocal();haptic("select");},sig);
+  el("reset-local").addEventListener("click",()=>{local={...localDefaults};paintLocal();haptic("select");},sig);
+  function openSearch(){openDialog(sidebarDialog);field("search-input").focus({preventScroll:true});}
+  el("focus-search").addEventListener("click",openSearch,sig);
+  el("project-search").addEventListener("input",()=>{renderProjectsSheet();sheetProjects.querySelector(".sheet-body").scrollTop=0;},sig);
+  function changedFilters(){
+    el("tasks-list").scrollTop=0;
+    renderSidebar();
+    for(const bar of elements(".drawer-filters .h-scroll")){
+      const selected=bar.querySelector('[aria-pressed="true"]');
+      if(selected)selected.scrollIntoView({block:"nearest",inline:"nearest",behavior:reduced()?"auto":"smooth"});
+    }
+  }
 
   document.getElementById("btn-mic").addEventListener("click", toggleVoiceDictation, sig);
   document.getElementById("btn-send").addEventListener("click", () => submitComposer(), sig);
 
-  const chatInput = document.getElementById("chat-input");
+  const chatInput = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
   chatInput.addEventListener("input", autoGrowInput, sig);
   chatInput.addEventListener("focus", () => { setTimeout(syncViewportHeight, 120); }, sig);
   chatInput.addEventListener("blur", () => { setTimeout(syncViewportHeight, 120); }, sig);
   chatInput.addEventListener("keydown", e => {
     const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
-    if (e.key === "Enter" && !e.shiftKey && !isTouch) {
+    if ((e.code === "Enter" || e.code === "NumpadEnter" || (!e.code && e.key==="Enter")) && !e.repeat && !e.isComposing && e.keyCode !== 229 && !e.shiftKey && (!isTouch || e.ctrlKey || e.metaKey)) {
       e.preventDefault();
       submitComposer();
     }
   }, sig);
 
-  document.getElementById("search-input").addEventListener("input", e => {
-    state.search = e.target.value;
-    renderSidebar();
+  field("search-input").addEventListener("input", () => {
+    state.search = field("search-input").value;
+    changedFilters();
   }, sig);
 
   document.getElementById("btn-copy-ws").addEventListener("click", async () => {
@@ -2568,28 +3219,30 @@ a:hover{text-decoration-color:var(--fg)}
     showToast(ok ? "Статус скопирован" : "Не удалось скопировать");
   }, sig);
 
+  let readerBlocks=[];
   // Delegated interactions
   document.addEventListener("click", async e => {
-    const extLink = e.target.closest("[data-ext-link]");
+    const extLink = closest(e,"[data-ext-link]");
+    if (extLink && !Panel.safeLink(extLink.dataset.extLink)){ e.preventDefault();return; }
     if (extLink && inTelegram && tg && typeof tg.openLink === "function") {
       e.preventDefault();
-      try { tg.openLink(extLink.dataset.extLink); } catch(_){ window.open(extLink.dataset.extLink, "_blank", "noopener"); }
+      try { tg.openLink(extLink.dataset.extLink); } catch{ window.open(extLink.dataset.extLink, "_blank", "noopener"); }
       return;
     }
 
-    const openConvBtn = e.target.closest("[data-open-conv]");
+    const openConvBtn = closest(e,"[data-open-conv]");
     if (openConvBtn) { openConversation(openConvBtn.dataset.openConv, { forceScroll: true }); return; }
 
-    const copyCodeBtn = e.target.closest("[data-copy-code]");
+    const copyCodeBtn = closest(e,"[data-copy-code]");
     if (copyCodeBtn) {
       const idx = parseInt(copyCodeBtn.dataset.copyCode, 10);
-      const ok = await copyPlainText(state.codeBlocks[idx] || "");
+      const ok = await copyPlainText((sheetReader.open?readerBlocks:state.codeBlocks)[idx] || "");
       haptic("select");
       showToast(ok ? "Блок скопирован" : "Не удалось скопировать");
       return;
     }
 
-    const copyMsgBtn = e.target.closest("[data-copy-msg]");
+    const copyMsgBtn = closest(e,"[data-copy-msg]");
     if (copyMsgBtn) {
       const idx = parseInt(copyMsgBtn.dataset.copyMsg, 10);
       const ok = await copyPlainText(state.msgRawTexts[idx] || "");
@@ -2598,13 +3251,15 @@ a:hover{text-decoration-color:var(--fg)}
       return;
     }
 
-    const openReaderBtn = e.target.closest("[data-open-reader]");
+    const openReaderBtn = closest(e,"[data-open-reader]");
     if (openReaderBtn) {
       const idx = parseInt(openReaderBtn.dataset.openReader, 10);
       const raw = state.msgRawTexts[idx] || "";
       state.readerRawText = raw;
       const body = document.getElementById("reader-body");
-      body.innerHTML = '<div class="prose-assistant reader-content">' + renderMarkdown(raw, state.codeBlocks) + '</div>';
+      readerBlocks=[];
+      body.scrollTop=0;
+      body.innerHTML = '<div class="prose-assistant reader-content">' + renderMarkdown(raw, readerBlocks) + '</div>';
       const conv = findConv(state.activeConvId) || state.activeConvDetail;
       document.getElementById("sheet-reader-title").textContent = (conv && conv.title) || "Полное сообщение";
       haptic("select");
@@ -2612,58 +3267,62 @@ a:hover{text-decoration-color:var(--fg)}
       return;
     }
 
-    const lbBtn = e.target.closest("[data-lightbox-url]");
+    const lbBtn = closest(e,"[data-lightbox-url]");
     if (lbBtn) {
-      try {
-        const blobUrl = await loadMediaBlobUrl(lbBtn.dataset.lightboxUrl);
-        document.getElementById("lightbox-img").src = blobUrl;
-        document.getElementById("lightbox-cap").textContent = lbBtn.dataset.lightboxCap || "";
-        openDialog(lightboxDialog);
-      } catch(err){
-        showToast("Не удалось открыть изображение");
-      }
+      gallery = Array.from(elements("#thread-messages [data-lightbox-url]"));
+      openDialog(lightboxDialog);
+      showMedia(gallery.indexOf(lbBtn));
       return;
     }
 
-    const sbFilter = e.target.closest("[data-sb-filter]");
+    const home=closest(e,"[data-home-filter]");
+    if(home){homeFilter=home.dataset.homeFilter;renderHomeView();chatCanvas.scrollTop=0;haptic("select");return;}
+    if(closest(e,"#clear-filters")){
+      state.sidebarProject=state.sidebarFilter="all";
+      state.search=field("search-input").value="";
+      changedFilters();return;
+    }
+    const sbFilter = closest(e,"[data-sb-filter]");
     if (sbFilter) {
       haptic("select");
       state.sidebarFilter = sbFilter.dataset.sbFilter;
-      renderSidebar();
+      changedFilters();
       return;
     }
-    const sbProj = e.target.closest("[data-sb-proj]");
+    const sbProj = closest(e,"[data-sb-proj]");
     if (sbProj) {
       haptic("select");
       state.sidebarProject = sbProj.dataset.sbProj;
-      renderSidebar();
+      changedFilters();
       return;
     }
-    const openSbFilter = e.target.closest("[data-open-sidebar-filter]");
+    const openSbFilter = closest(e,"[data-open-sidebar-filter]");
     if (openSbFilter) {
       haptic("select");
       state.sidebarFilter = openSbFilter.dataset.openSidebarFilter;
       state.sidebarProject = "all";
-      renderSidebar();
+      state.search=field("search-input").value="";
       openDialog(sidebarDialog);
+      changedFilters();
       return;
     }
-    const compProj = e.target.closest("[data-compose-proj]");
+    const compProj = closest(e,"[data-compose-proj]");
     if (compProj) {
       haptic("select");
       startNewChat(compProj.dataset.composeProj, false);
       return;
     }
-    const filtProj = e.target.closest("[data-filter-proj]");
+    const filtProj = closest(e,"[data-filter-proj]");
     if (filtProj) {
       haptic("select");
+      state.search = field("search-input").value = "";
       state.sidebarProject = filtProj.dataset.filterProj;
       state.sidebarFilter = "all";
-      renderSidebar();
       openDialog(sidebarDialog);
+      changedFilters();
       return;
     }
-    const openSheetBtn = e.target.closest("[data-open-sheet]");
+    const openSheetBtn = closest(e,"[data-open-sheet]");
     if (openSheetBtn) {
       haptic("select");
       const target = openSheetBtn.dataset.openSheet;
@@ -2673,7 +3332,7 @@ a:hover{text-decoration-color:var(--fg)}
       else if (target === "chats") openDialog(sidebarDialog);
       return;
     }
-    const showConvBtn = e.target.closest("[data-show-conv]");
+    const showConvBtn = closest(e,"[data-show-conv]");
     if (showConvBtn) {
       try {
         await sendViaTelegramOrApi({ action: "show_conv", conv_id: showConvBtn.dataset.showConv });
@@ -2681,12 +3340,24 @@ a:hover{text-decoration-color:var(--fg)}
       } catch(err){ showToast(err.message); }
       return;
     }
-    const confirmBtn = e.target.closest("[data-confirm-reply]");
+    const confirmBtn = closest(e,"[data-confirm-reply]");
     if (confirmBtn) { submitComposer(confirmBtn.dataset.confirmReply); return; }
 
-    const qaBtn = e.target.closest("[data-quick-action]");
+    const qaBtn = closest(e,"[data-quick-action]");
     if (qaBtn) {
       const action = qaBtn.dataset.quickAction;
+      if(action==="refresh_app"){await refreshPanel();return;}
+      if(action==="clear_chat" || action==="reload"){
+        el("confirm-title").textContent=action==="clear_chat"?"Очистить чат в Telegram?":"Перезапустить мост?";
+        el("accept-action").onclick=async()=>{
+          el("accept-action").onclick=null;
+          actionDialog.close();
+          try{await sendViaTelegramOrApi({action});showToast("Запрос отправлен");}catch{showToast("Не удалось выполнить действие");}
+        };
+        el("cancel-action").onclick=()=>actionDialog.close();
+        actionDialog.showModal();
+        return;
+      }
       haptic("impact");
       try {
         await sendViaTelegramOrApi({ action });
@@ -2701,7 +3372,7 @@ a:hover{text-decoration-color:var(--fg)}
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener("click", e => {
-      const btn = e.target.closest("button[data-val]");
+      const btn = closest(e,"button[data-val]");
       if (!btn) return;
       haptic("select");
       setSegValue(id, btn.dataset.val);
@@ -2725,35 +3396,54 @@ a:hover{text-decoration-color:var(--fg)}
   });
 
   function bindRangeNum(rangeId, numId, defVal){
-    const r = document.getElementById(rangeId);
-    const n = document.getElementById(numId);
+    const r = field(rangeId);
+    const n = field(numId);
     if (!r || !n) return;
     r.addEventListener("input", () => { n.value = r.value; state.settingsDirty = true; if (!canCallLiveApi()) syncPresetButtons(""); }, sig);
     r.addEventListener("change", () => autoApplyIfLive(), sig);
-    r.addEventListener("dblclick", () => {
+    n.addEventListener("input",()=>{
+      state.settingsDirty=true;
+      if(n.value!==""&&n.validity.valid)r.value=n.value;
+    },sig);
+    function resetNumber(){
       r.value = String(defVal);
       n.value = String(defVal);
       state.settingsDirty = true;
       if (!canCallLiveApi()) syncPresetButtons("");
       showToast("Сброс: " + defVal);
       autoApplyIfLive();
-    }, sig);
+    }
+    r.addEventListener("dblclick",resetNumber,sig);
+    document.querySelector('[data-reset-number="'+rangeId.slice(4)+'"]').addEventListener("click",resetNumber,sig);
     n.addEventListener("wheel", e => {
       if (document.activeElement === n) e.preventDefault();
     }, { passive: false, signal: ac.signal });
-    n.addEventListener("change", () => { r.value = n.value; state.settingsDirty = true; if (!canCallLiveApi()) syncPresetButtons(""); autoApplyIfLive(); }, sig);
+    n.required=true;
+    n.addEventListener("change",()=>{
+      if(!n.reportValidity())return;
+      r.value=n.value;
+      state.settingsDirty=true;syncPresetButtons("");autoApplyIfLive();
+    },sig);
   }
   bindRangeNum("rng-away", "num-away", 10);
   bindRangeNum("rng-prune", "num-prune", 16);
   bindRangeNum("rng-thresh", "num-thresh", 2.4);
 
-  document.querySelectorAll("[data-preset]").forEach(btn => {
+  elements("[data-preset]").forEach(btn => {
     btn.addEventListener("click", async () => {
       const preset = btn.dataset.preset;
       haptic("impact");
       try {
-        await sendViaTelegramOrApi({ action: "set_preset", preset });
+        state.settingsDirty=true;
+        const version = ++settingsVersion;
+        const apply = () => sendViaTelegramOrApi({ action: "set_preset", preset });
+        settingsQueue = settingsQueue.then(apply, apply);
+        await settingsQueue;
+        if (version !== settingsVersion) return;
+        ++settingsVersion; // Ignore polls started while the preset was in flight.
         state.settingsDirty = false;
+        importedDraft=false;
+        el("settings-note").textContent="";
         syncPresetButtons(preset);
         showToast("Пресет применён");
         if (canCallLiveApi()) refreshState(true);
@@ -2761,50 +3451,111 @@ a:hover{text-decoration-color:var(--fg)}
     }, sig);
   });
 
-  async function autoApplyIfLive(){
-    if (!canCallLiveApi()) return;
+  /** @type {Promise<unknown>} */
+  let settingsQueue = Promise.resolve();
+  let settingsVersion = 0;
+  function validControls(){
+    const invalid=sheetSettings.querySelector("input:invalid");
+    if (invalid instanceof HTMLInputElement){
+      const section=invalid.closest("details");
+      if(section)section.open=true;
+      invalid.focus();invalid.reportValidity();return false;
+    }
+    return true;
+  }
+  async function autoApplyIfLive(explicit=false){
+    if (!canCallLiveApi() || (!explicit && importedDraft) || !validControls()) return;
     try {
-      const res = await apiFetch("/api/settings", { method: "POST", body: JSON.stringify({ patch: collectSettingsPatch() }) });
+      const version = ++settingsVersion, patch = Panel.patch(collectSettingsPatch());
+      const save = () => apiFetch("/api/settings", { method:"POST", body: JSON.stringify({patch}) });
+      settingsQueue = settingsQueue.then(save, save);
+      const res = /** @type {{settings?: Record<string,unknown>}} */ (await settingsQueue);
+      if (version !== settingsVersion) return;
+      ++settingsVersion; // Invalidate pre-commit reads, including those started after enqueue.
       if (state.data && res.settings) {
         state.data.settings = res.settings;
         syncPresetButtons(res.settings.preset || "");
       }
       state.settingsDirty = false;
+      importedDraft=false;
+      el("settings-note").textContent="";
       showToast("Сохранено");
     } catch(err){ showToast(err.message); }
   }
 
   document.getElementById("btn-apply-tg-settings").addEventListener("click", async () => {
-    const patch = collectSettingsPatch();
+    if (!validControls()) return;
+    const patch = Panel.patch(collectSettingsPatch());
     haptic("impact");
     try {
       if (canCallLiveApi()) {
-        await autoApplyIfLive();
+        await autoApplyIfLive(true);
       } else {
         await sendViaTelegramOrApi({ action: "apply_settings", patch });
         state.settingsDirty = false;
+        importedDraft=false;el("settings-note").textContent="";
         showToast("Настройки отправлены");
       }
     } catch(err){ showToast(err.message); }
   }, sig);
 
-  document.getElementById("btn-copy-json").addEventListener("click", async () => {
-    const ok = await copyPlainText(JSON.stringify(collectSettingsPatch(), null, 2));
-    haptic("select");
-    showToast(ok ? "JSON скопирован" : "Не удалось скопировать");
-  }, sig);
-
-  // Layout-independent shortcuts (RU & EN)
-  document.addEventListener("keydown", e => {
-    if ((e.ctrlKey || e.metaKey) && e.code === "KeyK") {
-      e.preventDefault();
-      openDialog(sidebarDialog);
-      document.getElementById("search-input").focus();
-    } else if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.code === "KeyO") {
-      e.preventDefault();
-      startNewChat("", true);
+  const transfer=/** @type {HTMLTextAreaElement} */(el("transfer-text"));
+  function closeTransfer(){el("transfer-box").hidden=true;transfer.value="";}
+  sheetSettings.addEventListener("close",closeTransfer,sig);
+  el("cancel-import").onclick=closeTransfer;
+  function manualTransfer(json=""){
+    el("transfer-box").hidden=false;
+    el("transfer-note").textContent=json?"Выделите и скопируйте настройки":"Вставьте JSON настроек";
+    el("apply-import").hidden=!!json;
+    transfer.readOnly=!!json;
+    transfer.value=json;
+    transfer.focus();
+    if(json)transfer.select();
+    transfer.scrollIntoView({block:"center"});
+  }
+  function importText(raw){
+    let result;
+    try{result=Panel.decode(raw);}catch{return false;}
+    ++settingsVersion;
+    if(result.appearance){local=result.appearance;paintLocal();}
+    hydrateSettingsControls(result.settings);
+    importedDraft=state.settingsDirty=true;
+    el("settings-note").textContent="Проверьте параметры агента и нажмите «Применить»";
+    closeTransfer();
+    haptic("success");showToast("Настройки загружены");
+    return true;
+  }
+  el("btn-copy-json").onclick=async()=>{
+    if(!validControls())return;
+    const snapshot=Panel.encode(collectSettingsPatch(),local);
+    if(await copyPlainText(snapshot)){showToast("Настройки скопированы");haptic("success");}
+    else if(sheetSettings.open)manualTransfer(snapshot);
+  };
+  el("btn-import-json").onclick=async()=>{
+    let text="";
+    try{text=await navigator.clipboard.readText();}catch{}
+    if(!sheetSettings.open)return;
+    if(!text||!importText(text)){
+      manualTransfer();
+      if(text)el("transfer-note").textContent="Неверный формат. Вставьте JSON из панели";
     }
-  }, sig);
+  };
+  el("apply-import").onclick=()=>{
+    if(!importText(transfer.value))el("transfer-note").textContent="Проверьте версию и значения JSON";
+  };
+
+  document.addEventListener("keydown",e=>{
+    if(e.isComposing || e.keyCode===229 || e.repeat || e.defaultPrevented || actionDialog.open)return;
+    const mod=e.ctrlKey||e.metaKey;
+    if(mod && !e.altKey && e.code==="KeyK"){e.preventDefault();openSearch();}
+    else if(mod && e.shiftKey && e.code==="KeyO"){e.preventDefault();startNewChat("",true);}
+    else if(mod && e.code==="Comma"){e.preventDefault();openDialog(sheetSettings);}
+    else if(e.altKey && !mod && /^Digit[1-4]$/.test(e.code)){
+      e.preventDefault();openDialog(tabs[Number(e.code.slice(-1))-1]);
+    }else if(e.code==="Escape" && !anyDialogOpen() && state.activeConvId){
+      e.preventDefault();startNewChat("",false);
+    }
+  },sig);
 
   // Live working elapsed ticker + safety fallback poll (SSE handles instant push)
   let pollTimer = null;
@@ -2812,7 +3563,7 @@ a:hover{text-decoration-color:var(--fg)}
   if (canCallLiveApi()) {
     connectLiveStream();
     pollTimer = setInterval(() => {
-      if (document.visibilityState === "visible") refreshState(true);
+      if (document.visibilityState === "visible" && !state.authDenied) refreshState(true);
     }, 3500);
     tickTimer = setInterval(() => {
       const secEl = document.getElementById("live-typing-sec");
@@ -2826,14 +3577,16 @@ a:hover{text-decoration-color:var(--fg)}
     if (document.visibilityState === "visible" && canCallLiveApi()) refreshState(true);
   }, sig);
 
-  window.addEventListener("pagehide", () => {
+  window.addEventListener("pageshow", e => {
+    if (e.persisted && canCallLiveApi()) { connectLiveStream(); refreshState(true); }
+  }, sig);
+  window.addEventListener("pagehide", e => {
+    if (e.persisted) return;
     if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
     if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
-    clearTimeout(showToast._tm);
+    clearTimeout(toastTimer);
     clearTimeout(bannerTimer);
-    if (inTelegram && tg && typeof tg.offEvent === "function") {
-      try { tg.offEvent("viewportChanged", syncViewportHeight); } catch(_){}
-    }
+    streamController?.abort();
     revokeAllMediaBlobs();
     ac.abort();
   });
@@ -2843,11 +3596,18 @@ a:hover{text-decoration-color:var(--fg)}
       tg.ready();
       if (typeof tg.expand === "function") tg.expand();
       if (tgCan("7.7") && typeof tg.disableVerticalSwipes === "function") tg.disableVerticalSwipes();
-    } catch(_){}
+    } catch{}
   }
-  applyTheme(state.theme);
+  if (inTelegram && tg.onEvent) {
+    tg.onEvent("themeChanged", syncTheme);
+    ac.signal.addEventListener("abort", () => tg.offEvent?.("themeChanged", syncTheme), {once:true});
+  }
+  el("appearance-preview").innerHTML=renderConvRowHtml({title:"Монтаж ролика",hint:"Собираю финальную версию",project_label:"Студия",project_key:"studio",elapsed:"2 мин",status:"running"},{preview:true});
+  paintLocal(false);
+  updateConnection();
   syncViewportHeight();
   refreshState(true);
+
 })();</script>
 </body>
 </html>

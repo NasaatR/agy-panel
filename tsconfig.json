@@ -1,0 +1,7 @@
+{
+  "compilerOptions": {
+    "allowJs":true,"checkJs":true,"noEmit":true,"target":"ES2022",
+    "module":"none","moduleDetection":"legacy","lib":["ES2022","DOM","DOM.Iterable"],"types":[]
+  },
+  "include":["src/**/*.js","src/**/*.d.ts"]
+}
