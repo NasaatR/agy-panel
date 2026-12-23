@@ -462,21 +462,23 @@
     };
     s = s.replace(/`([^`\n]+)`/g, (_, inner) => put('<code class="inline-code">' + inner + '</code>'));
     // Markdown links [label](https://...)
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, lbl, href) =>
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s\x00]+)\)/g, (_, lbl, href) =>
       put('<a href="' + href + '" target="_blank" rel="noopener noreferrer" data-ext-link="' + href + '">' + lbl + '</a>')
     );
     // Internal file:/// or conversation:// links -> clean bold label
-    s = s.replace(/\[([^\]]+)\]\((?:file|conversation|sidecar|customization):\/\/[^)]+\)/g, (_, lbl) =>
+    s = s.replace(/\[([^\]]+)\]\((?:file|conversation|sidecar|customization):\/\/[^)\x00]+\)/g, (_, lbl) =>
       put("<strong>" + lbl + "</strong>")
     );
     // Bare https:// URLs
-    s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<)"']+)/g, (_, lead, url) =>
+    s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<)"'\x00]+)/g, (_, lead, url) =>
       lead + put('<a href="' + url + '" target="_blank" rel="noopener noreferrer" data-ext-link="' + url + '">' + url + '</a>')
     );
     s = s.replace(/\*\*([^*\n]+?)\*\*/g, (_, g1) => "<strong>" + g1 + "</strong>");
     s = s.replace(/~~([^~\n]+?)~~/g, (_, g1) => "<del>" + g1 + "</del>");
     s = s.replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\w)/g, (_, lead, g2) => lead + "<em>" + g2 + "</em>");
-    stash.forEach((frag, idx) => { s = s.replace("\x00ST" + idx + "\x00", () => frag); });
+    for (let idx = stash.length - 1; idx >= 0; idx--) {
+      s = s.replace("\x00ST" + idx + "\x00", () => stash[idx]);
+    }
     return s;
   }
 

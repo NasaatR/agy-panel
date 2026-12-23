@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n/1T9d7vNEwsFtWJJYrnqkNi2zQ1xcSYmRQvQrcPM5s=' https://telegram.org/js/telegram-web-app.js; connect-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Nk9bdSAq0RTNggBKsuP/696VLJ2npLjnulbCZLjJeFg=' https://telegram.org/js/telegram-web-app.js; connect-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23161616'/%3E%3Cg fill='none' stroke='%23F0F0F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3Crect x='4.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
@@ -1778,21 +1778,23 @@ const Panel = (() => {
     };
     s = s.replace(/`([^`\n]+)`/g, (_, inner) => put('<code class="inline-code">' + inner + '</code>'));
     // Markdown links [label](https://...)
-    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, (_, lbl, href) =>
+    s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s\x00]+)\)/g, (_, lbl, href) =>
       put('<a href="' + href + '" target="_blank" rel="noopener noreferrer" data-ext-link="' + href + '">' + lbl + '</a>')
     );
     // Internal file:/// or conversation:// links -> clean bold label
-    s = s.replace(/\[([^\]]+)\]\((?:file|conversation|sidecar|customization):\/\/[^)]+\)/g, (_, lbl) =>
+    s = s.replace(/\[([^\]]+)\]\((?:file|conversation|sidecar|customization):\/\/[^)\x00]+\)/g, (_, lbl) =>
       put("<strong>" + lbl + "</strong>")
     );
     // Bare https:// URLs
-    s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<)"']+)/g, (_, lead, url) =>
+    s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<)"'\x00]+)/g, (_, lead, url) =>
       lead + put('<a href="' + url + '" target="_blank" rel="noopener noreferrer" data-ext-link="' + url + '">' + url + '</a>')
     );
     s = s.replace(/\*\*([^*\n]+?)\*\*/g, (_, g1) => "<strong>" + g1 + "</strong>");
     s = s.replace(/~~([^~\n]+?)~~/g, (_, g1) => "<del>" + g1 + "</del>");
     s = s.replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\w)/g, (_, lead, g2) => lead + "<em>" + g2 + "</em>");
-    stash.forEach((frag, idx) => { s = s.replace("\x00ST" + idx + "\x00", () => frag); });
+    for (let idx = stash.length - 1; idx >= 0; idx--) {
+      s = s.replace("\x00ST" + idx + "\x00", () => stash[idx]);
+    }
     return s;
   }
 

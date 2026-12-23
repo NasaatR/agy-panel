@@ -301,3 +301,11 @@ scenario('Conversation details with a conflicting identifier stay out of the thr
   assert.match(await p.textContent('#toast'),/другого чата/);
   assert.doesNotMatch(await p.textContent('#thread-messages'),/wrong conversation/);
 });
+scenario('Nested inline code inside markdown link unrolls cleanly without raw stash tokens',{live:true},async p=>{
+  await p.evaluate(()=>window.host.details.clip={id:'clip',turns:[{text:'Смотри [`api_docs`](https://example.org/docs) и `plain`'}]});
+  await chat(p,'clip');
+  await p.waitForSelector('#thread-messages a[data-ext-link="https://example.org/docs"] code.inline-code');
+  const txt=await p.textContent('#thread-messages');
+  assert.match(txt,/api_docs/);
+  assert.doesNotMatch(txt,/ST\d/);
+});
