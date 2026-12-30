@@ -384,3 +384,71 @@ scenario('Static Pages shell connects live over CORS when given allowlisted ?api
   await p.waitForSelector('#attach-strip .attach-chip:not(.uploading)');
   assert.equal((await state(p)).uploads[0].name,'phone.png');
 });
+scenario('Opening a long chat lands at the start of the latest reply and resists a racing background poll',{live:true,width:390,height:640},async p=>{
+  await p.evaluate(()=>{
+    const oldTurns=[];
+    for(let i=1;i<=24;i++){
+      oldTurns.push({role:'user',text:'Старый вопрос '+i});
+      oldTurns.push({role:'assistant',text:'Старый ответ '+i+' — '.repeat(14)});
+    }
+    const longReply='### Начало последнего ответа\n\n'+Array.from({length:48},(_,i)=>'- Строка ответа #'+(i+1)+' с подробным описанием проверки.').join('\n');
+    oldTurns.push({role:'user',text:'Финальный вопрос'});
+    oldTurns.push({role:'assistant',text:longReply});
+    window.host.details.clip={id:'clip',total_turns:oldTurns.length,last_reply_step:120,turns:oldTurns};
+    const shortTurns=[...oldTurns.slice(0,40),{role:'user',text:'Короткий вопрос'},{role:'assistant',text:'Короткий финальный ответ.'}];
+    window.host.details.web={id:'web',total_turns:shortTurns.length,last_reply_step:90,turns:shortTurns};
+
+    let convCalls=0;
+    window.host.override=(path)=>{
+      if(path.startsWith('/api/conversation?id=clip')){
+        convCalls++;
+        if(convCalls===1){
+          return new Promise(r=>setTimeout(()=>r(Response.json(window.host.details.clip)),220));
+        }
+        return new Promise(r=>setTimeout(()=>r(Response.json(window.host.details.clip)),80));
+      }
+      return null;
+    };
+  });
+  await p.click('#home-recent-box [data-open-conv=clip]');
+  // Fire a competing background refresh right after opening (reproduces the ~1s jump-to-old-message race!)
+  await p.evaluate(()=>document.getElementById('btn-refresh').click());
+  await p.waitForFunction(()=>document.querySelectorAll('#thread-messages .msg-row').length>=50);
+  await p.waitForTimeout(260);
+  const pos=await p.evaluate(()=>{
+    const canvas=document.getElementById('chat-canvas');
+    const rows=document.querySelectorAll('#thread-messages .msg-row');
+    const last=rows[rows.length-1];
+    const cRect=canvas.getBoundingClientRect();
+    const lRect=last.getBoundingClientRect();
+    return {
+      scrollTop:canvas.scrollTop,
+      scrollHeight:canvas.scrollHeight,
+      clientHeight:canvas.clientHeight,
+      deltaTop:lRect.top-cRect.top,
+      lastHeight:lRect.height
+    };
+  });
+  assert.ok(pos.scrollTop>400,'should NOT stay at turn #1 (scrollTop='+pos.scrollTop+')');
+  assert.ok(pos.lastHeight>pos.clientHeight,'test fixture last reply must exceed viewport height');
+  assert.ok(pos.deltaTop>=-4 && pos.deltaTop<=32,'viewport must start at the top of the latest assistant reply (deltaTop='+pos.deltaTop+')');
+
+  // Another background refresh 1s later must keep the exact reading position
+  await p.evaluate(()=>document.getElementById('btn-refresh').click());
+  await p.waitForTimeout(200);
+  const afterRefreshTop=await p.evaluate(()=>document.getElementById('chat-canvas').scrollTop);
+  assert.ok(Math.abs(afterRefreshTop-pos.scrollTop)<=4,'background poll must not jump scroll position');
+
+  // Short final reply in another chat scrolls cleanly to the bottom showing the entire reply
+  await p.click('#nav-chats');
+  await p.click('#tasks-list [data-open-conv=web]');
+  await p.waitForFunction(()=>document.querySelector('#thread-messages').textContent.includes('Короткий финальный ответ'));
+  await p.waitForTimeout(200);
+  const shortPos=await p.evaluate(()=>{
+    const canvas=document.getElementById('chat-canvas');
+    const dist=canvas.scrollHeight-canvas.scrollTop-canvas.clientHeight;
+    return {scrollTop:canvas.scrollTop,dist};
+  });
+  assert.ok(shortPos.scrollTop>400,'short final reply chat must scroll down to latest turn');
+  assert.ok(shortPos.dist<=4,'short final reply must align flush to bottom (dist='+shortPos.dist+')');
+});

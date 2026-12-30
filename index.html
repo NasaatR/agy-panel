@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qD++bv8dCEE2eLMrjZqwHRi51hE51RnStNF63MpHmIM=' https://telegram.org/js/telegram-web-app.js; connect-src 'self' https://*.trycloudflare.com https://*.free.pinggy.net https://*.pinggy-free.link; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q292A11lprEzbEZ/xor37BgfEualbnmEeVMQ9WJDNMM=' https://telegram.org/js/telegram-web-app.js; connect-src 'self' https://*.trycloudflare.com https://*.free.pinggy.net https://*.pinggy-free.link; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23161616'/%3E%3Cg fill='none' stroke='%23F0F0F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3Crect x='4.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
@@ -1538,7 +1538,8 @@ const Panel = (() => {
     msgRawTexts: [],
     mediaBlobUrls: new Map(),
     deepLinkApplied: false,
-    loadedAllConvId: ""
+    loadedAllConvId: "",
+    pendingInitialScroll: false
   };
 
   function haptic(kind){
@@ -2347,9 +2348,19 @@ const Panel = (() => {
     }).join("");
   }
   function draftKey(){ return state.activeConvId ? "chat:"+state.activeConvId : "new:" + (state.composeProject || ""); }
+  let scrollFrame = 0;
+  let scrollSettleTimer = null;
+  let userTouchedCanvas = false;
+  function cancelPendingScroll(){
+    if (scrollFrame) { cancelAnimationFrame(scrollFrame); scrollFrame = 0; }
+    if (scrollSettleTimer) { clearTimeout(scrollSettleTimer); scrollSettleTimer = null; }
+  }
   function changeTarget(nextKey){
     ++viewVersion;
     ++detailEpoch;
+    cancelPendingScroll();
+    userTouchedCanvas = false;
+    state.pendingInitialScroll = false;
     if (speechRec) {
       const current=speechRec;
       speechRec=null;
@@ -2389,9 +2400,55 @@ const Panel = (() => {
   function isNearBottom(){
     return (chatCanvas.scrollHeight - chatCanvas.scrollTop - chatCanvas.clientHeight) < 140;
   }
+  function computeLatestMessageScrollTop(){
+    const msgsEl = document.getElementById("thread-messages");
+    const maxTop = Math.max(0, chatCanvas.scrollHeight - chatCanvas.clientHeight);
+    if (!msgsEl) return maxTop;
+    const rows = msgsEl.querySelectorAll(".msg-row");
+    if (!rows.length) return maxTop;
+    const lastRow = rows[rows.length - 1];
+    const canvasRect = chatCanvas.getBoundingClientRect();
+    const rowRect = lastRow.getBoundingClientRect();
+    const rowTop = (rowRect.top - canvasRect.top) + chatCanvas.scrollTop;
+    return Math.min(maxTop, Math.max(0, Math.round(rowTop - 12)));
+  }
+  function applyLatestScroll(smooth){
+    const targetTop = computeLatestMessageScrollTop();
+    const useSmooth = Boolean(smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (useSmooth) {
+      try { chatCanvas.scrollTo({ top: targetTop, behavior: "smooth" }); }
+      catch{ chatCanvas.scrollTop = targetTop; }
+    } else {
+      chatCanvas.scrollTop = targetTop;
+    }
+    state.pendingNewReplyInActive = false;
+    updateJumpButton();
+  }
+  function scrollToLatestMessage(smooth){
+    const version = viewVersion;
+    cancelPendingScroll();
+    if (!state.activeConvId) return;
+    if (!smooth) applyLatestScroll(false);
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
+      if (version !== viewVersion || !state.activeConvId || ac.signal.aborted) return;
+      if (!smooth && userTouchedCanvas) return;
+      applyLatestScroll(smooth);
+      if (!smooth) {
+        scrollSettleTimer = setTimeout(() => {
+          scrollSettleTimer = null;
+          if (version !== viewVersion || !state.activeConvId || ac.signal.aborted || userTouchedCanvas) return;
+          applyLatestScroll(false);
+          if (!canCallLiveApi() || state.activeConvDetail) state.pendingInitialScroll = false;
+        }, 140);
+      }
+    });
+  }
   function scrollCanvasToBottom(smooth){
     const version=viewVersion;
-    requestAnimationFrame(() => {
+    cancelPendingScroll();
+    scrollFrame = requestAnimationFrame(() => {
+      scrollFrame = 0;
       if(version!==viewVersion || !state.activeConvId)return;
       try {
         chatCanvas.scrollTo({ top: chatCanvas.scrollHeight, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
@@ -2402,6 +2459,14 @@ const Panel = (() => {
       updateJumpButton();
     });
   }
+  function markUserCanvasScroll(){
+    userTouchedCanvas = true;
+    state.pendingInitialScroll = false;
+    cancelPendingScroll();
+  }
+  chatCanvas.addEventListener("touchstart", markUserCanvasScroll, { passive: true, signal: ac.signal });
+  chatCanvas.addEventListener("wheel", markUserCanvasScroll, { passive: true, signal: ac.signal });
+  chatCanvas.addEventListener("pointerdown", markUserCanvasScroll, { passive: true, signal: ac.signal });
   function updateJumpButton(){
     const btn = document.getElementById("jump-bottom-btn");
     if (!btn) return;
@@ -2421,7 +2486,8 @@ const Panel = (() => {
 
   document.getElementById("jump-bottom-btn").addEventListener("click", () => {
     haptic("select");
-    scrollCanvasToBottom(true);
+    if (state.pendingNewReplyInActive) scrollToLatestMessage(true);
+    else scrollCanvasToBottom(true);
   }, sig);
 
   async function openConversation(cid, opts){
@@ -2440,10 +2506,15 @@ const Panel = (() => {
       state.pendingNewReplyInActive = false;
       state.runningSinceTs = conv && conv.status === "running" ? Date.now() : 0;
     }
+    const wantInitialScroll = !sameConv || Boolean(opts && opts.forceScroll);
+    if (wantInitialScroll) {
+      userTouchedCanvas = false;
+      state.pendingInitialScroll = true;
+    }
     if (conv) markConvSeen(conv);
     closeAllDialogs(null);
     render();
-    if (!sameConv || (opts && opts.forceScroll)) scrollCanvasToBottom(false);
+    if (wantInitialScroll) scrollToLatestMessage(false);
 
     if (canCallLiveApi()) {
       try {
@@ -2456,7 +2527,7 @@ const Panel = (() => {
           renderChatThread();
           renderTopHeader();
           renderSidebar();
-          scrollCanvasToBottom(false);
+          if (!userTouchedCanvas && (state.pendingInitialScroll || wantInitialScroll)) scrollToLatestMessage(false);
         }
       } catch(err){
         if (version === viewVersion && ticket===detailEpoch) showToast("Не удалось загрузить чат: " + err.message);
@@ -2466,12 +2537,19 @@ const Panel = (() => {
 
   async function hydrateThreadMedia(container){
     const imgs = container.querySelectorAll("img[data-media-url]");
+    const version = viewVersion;
     for (const img of imgs) {
       const url = img.dataset.mediaUrl;
       if (!img.isConnected) break;
       if (!url) continue;
       try {
         const blobUrl = await loadMediaBlobUrl(url);
+        if (!img.isConnected) break;
+        img.addEventListener("load", () => {
+          if (version === viewVersion && state.activeConvId && !ac.signal.aborted && !userTouchedCanvas) {
+            applyLatestScroll(false);
+          }
+        }, { once: true });
         img.src = blobUrl;
       } catch{
         const btn = img.closest(".media-thumb");
@@ -2594,6 +2672,8 @@ const Panel = (() => {
     if (!merged.id && !merged.short_id) {
       msgsEl.replaceChildren();
       msgsEl.renderKey = "";
+      msgsEl.dataset.convId = "";
+      msgsEl.dataset.hasDetail = "0";
       metaEl.textContent = "Загружаем чат…";
       return;
     }
@@ -2717,9 +2797,19 @@ const Panel = (() => {
         (elapsedSec > 0 ? '<span class="typing-sub" id="live-typing-sec">· ' + elapsedSec + 'с</span>' : '<span class="typing-sub" id="live-typing-sec"></span>') +
       '</div>';
     }
+    const prevScrollTop = chatCanvas.scrollTop;
+    const wasFullForThisConv = msgsEl.dataset.convId === state.activeConvId && msgsEl.dataset.hasDetail === "1";
+    const hasFullDetail = Boolean(det && Array.isArray(det.turns) && det.turns.length);
     msgsEl.innerHTML = html;
     msgsEl.renderKey = key;
+    msgsEl.dataset.convId = state.activeConvId || "";
+    msgsEl.dataset.hasDetail = hasFullDetail ? "1" : "0";
     if (canCallLiveApi()) hydrateThreadMedia(msgsEl);
+    if (state.pendingInitialScroll || (!wasFullForThisConv && hasFullDetail)) {
+      if (!userTouchedCanvas) scrollToLatestMessage(false);
+    } else if (wasFullForThisConv && prevScrollTop > 0 && Math.abs(chatCanvas.scrollTop - prevScrollTop) > 4) {
+      chatCanvas.scrollTop = prevScrollTop;
+    }
     updateJumpButton();
   }
 
@@ -3022,7 +3112,7 @@ const Panel = (() => {
             render();
             if (newReplyArrived) {
               haptic("success");
-              if (wasNearBottom) scrollCanvasToBottom(true);
+              if (wasNearBottom) scrollToLatestMessage(true);
               else { state.pendingNewReplyInActive = true; updateJumpButton(); }
             }
           } catch{
@@ -3720,6 +3810,9 @@ const Panel = (() => {
       const targetId = state.activeConvId;
       const version = viewVersion;
       const ticket = ++detailEpoch;
+      state.pendingInitialScroll = false;
+      userTouchedCanvas = true;
+      cancelPendingScroll();
       loadOlderBtn.disabled = true;
       loadOlderBtn.textContent = "Загружаю всю историю…";
       const prevHeight = chatCanvas.scrollHeight;
@@ -4098,6 +4191,7 @@ const Panel = (() => {
     if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
     clearTimeout(toastTimer);
     clearTimeout(bannerTimer);
+    cancelPendingScroll();
     streamController?.abort();
     clearPendingAttachments();
     revokeAllMediaBlobs();
