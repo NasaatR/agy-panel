@@ -123,7 +123,8 @@
     codeBlocks: [],
     msgRawTexts: [],
     mediaBlobUrls: new Map(),
-    deepLinkApplied: false
+    deepLinkApplied: false,
+    loadedAllConvId: ""
   };
 
   function haptic(kind){
@@ -304,7 +305,7 @@
     for (const k of ["away_only_desktop_alerts","quiet_mode","overnight_delivery_enabled","notify_important_errors","auto_send_generated_media","away_idle_minutes","auto_prune_max_messages","auto_continue_threshold"])
       if (typeof snap.settings[k]==="boolean" || Number.isFinite(snap.settings[k])) settings[k]=snap.settings[k];
     return {settings,projects:snap.projects.map(p=>pick(p,["key","label"])),
-      conversations:snap.conversations.map(c=>({...pick(c,["id","short_id","project_key","project_label","title","status","elapsed","hint","reply_snippet","user_snippet","priority"]),
+      conversations:snap.conversations.map(c=>({...pick(c,["id","short_id","project_key","project_label","title","status","elapsed","hint","reply_snippet","user_snippet","last_reply","last_user","priority"]),
         pinned:c.pinned===true,is_main:c.is_main===true})),
       work_status:snap.work_status && pick(snap.work_status,["plain","updated_label"])};
   }
@@ -366,6 +367,7 @@
     ++detailEpoch;
     closeAllDialogs(null);
     hideLiveBanner();
+    clearPendingAttachments();
     revokeAllMediaBlobs();
     state.codeBlocks=[];state.msgRawTexts=[];state.readerRawText="";
     for(const id of ["thread-messages","thread-meta-pill","home-recent-box","tasks-list","projects-list-box","ws-body","reader-body","live-banner-title","live-banner-sub","home-status-line","sidebar-proj-pills"]) el(id).replaceChildren();
@@ -400,8 +402,8 @@
     return data;
   }
 
-  async function fetchDetail(target){
-    const detail = await apiFetch("/api/conversation?id=" + encodeURIComponent(target));
+  async function fetchDetail(target, loadAll = false){
+    const detail = await apiFetch("/api/conversation?id=" + encodeURIComponent(target) + (loadAll ? "&limit=all" : ""));
     const key = target.toLowerCase();
     const id = convKey(detail).toLowerCase();
     // Compact snapshots can refer to a full conversation by its eight-character prefix.
@@ -458,9 +460,10 @@
   function formatInlineMd(rawText){
     let s = esc(String(rawText || "").replace(/\x00/g, ""));
     const stash = [];
-    const put = (htmlFrag) => {
+    const restore = (/** @type {string} */ text) => text.replace(/\x00ST(\d+)\x00/g, (_, idx) => stash[Number(idx)]);
+    const put = (/** @type {string} */ htmlFrag) => {
       const idx = stash.length;
-      stash.push(htmlFrag);
+      stash.push(restore(htmlFrag));
       return "\x00ST" + idx + "\x00";
     };
     s = s.replace(/`([^`\n]+)`/g, (_, inner) => put('<code class="inline-code">' + inner + '</code>'));
@@ -476,35 +479,138 @@
     s = s.replace(/(^|[\s(>])(https?:\/\/[^\s<)"'\x00]+)/g, (_, lead, url) =>
       lead + put('<a href="' + url + '" target="_blank" rel="noopener noreferrer" data-ext-link="' + url + '">' + url + '</a>')
     );
+    s = s.replace(/\*\*\*([^*\n]+?)\*\*\*/g, (_, g1) => "<strong><em>" + g1 + "</em></strong>");
     s = s.replace(/\*\*([^*\n]+?)\*\*/g, (_, g1) => "<strong>" + g1 + "</strong>");
+    s = s.replace(/(^|[^\w_])__([^_\n]+?)__(?!\w)/g, (_, lead, g2) => lead + "<strong>" + g2 + "</strong>");
     s = s.replace(/~~([^~\n]+?)~~/g, (_, g1) => "<del>" + g1 + "</del>");
     s = s.replace(/(^|[^\w*])\*([^*\n]+?)\*(?!\w)/g, (_, lead, g2) => lead + "<em>" + g2 + "</em>");
-    for (let idx = stash.length - 1; idx >= 0; idx--) {
-      s = s.replace("\x00ST" + idx + "\x00", () => stash[idx]);
-    }
-    return s;
+    s = s.replace(/(^|[^\w_])_([^_\n]+?)_(?!\w)/g, (_, lead, g2) => lead + "<em>" + g2 + "</em>");
+    return restore(s);
   }
 
+  /** @param {string} line */
+  function isTableSepLine(line){
+    const t = String(line || "").trim();
+    return /^\|?[\s:-]+\|[\s:|-]*$/.test(t) && t.includes("-");
+  }
+  /** @param {string} line */
+  function splitTableRow(line){
+    return String(line || "").trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+  }
+  /** @param {string[]} rawLines */
+  function renderNestedList(rawLines){
+    /** @type {Array<{indent:number,ordered:boolean,task:boolean|null,text:string}>} */
+    const items = [];
+    for (const ln of rawLines) {
+      const m = ln.match(/^([ \t]*)(?:([-*•+])|(\d+[.)]))\s+(.*)$/);
+      if (!m) {
+        if (items.length) items[items.length - 1].text += "\n" + ln.trim();
+        continue;
+      }
+      const indent = m[1].replace(/\t/g, "  ").length;
+      const ordered = Boolean(m[3]);
+      let body = m[4];
+      /** @type {boolean|null} */
+      let task = null;
+      const tm = !ordered ? body.match(/^\[([ xX])\]\s+(.*)$/) : null;
+      if (tm) {
+        task = tm[1].toLowerCase() === "x";
+        body = tm[2];
+      }
+      items.push({ indent, ordered, task, text: body });
+    }
+    if (!items.length) return "";
+    let idx = 0;
+    /** @param {number} baseIndent */
+    function buildLevel(baseIndent){
+      const first = items[idx];
+      const tag = first.ordered ? "ol" : "ul";
+      const allTasks = !first.ordered && items.slice(idx).every((it, k) => (k === 0 || it.indent >= baseIndent) ? (it.indent > baseIndent || it.task !== null) : true);
+      let html = "<" + tag + (allTasks && first.task !== null ? ' class="task-list"' : "") + ">";
+      while (idx < items.length) {
+        const it = items[idx];
+        if (it.indent < baseIndent) break;
+        if (it.indent > baseIndent) {
+          html += buildLevel(it.indent);
+          continue;
+        }
+        if (it.ordered !== first.ordered && it.indent === baseIndent) break;
+        idx++;
+        let sub = "";
+        if (idx < items.length && items[idx].indent > baseIndent) {
+          sub = buildLevel(items[idx].indent);
+        }
+        const formatted = it.text.split("\n").map(formatInlineMd).join("<br>");
+        if (it.task !== null) {
+          html += '<li class="task-item' + (it.task ? " done" : "") + '">' +
+            '<span class="task-box' + (it.task ? " checked" : "") + '" aria-hidden="true">' + (it.task ? "✓" : "") + '</span>' +
+            '<span class="task-text">' + formatted + sub + '</span></li>';
+        } else {
+          html += "<li>" + formatted + sub + "</li>";
+        }
+      }
+      return html + "</" + tag + ">";
+    }
+    let out = "";
+    while (idx < items.length) out += buildLevel(items[idx].indent);
+    return out;
+  }
+
+  /** @type {Record<string,string>} */
+  const ALERT_META = {
+    NOTE: "Заметка",
+    TIP: "Совет",
+    IMPORTANT: "Важно",
+    WARNING: "Внимание",
+    CAUTION: "Осторожно"
+  };
+
+  /**
+   * @param {string} md
+   * @param {string[]} codeSink
+   * @returns {string}
+   */
   function renderMarkdown(md, codeSink){
     const text = String(md || "").replace(/\x00/g, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n").trim();
     if (!text) return "";
+    /** @type {string[]} */
     const blocks = [];
-    const fenced = text.replace(/```([a-zA-Z0-9_+-]*)[ \t]*\n?([\s\S]*?)```/g, (_, lang, body) => {
-      const idx = codeSink.length;
-      const cleanBody = String(body || "").replace(/\n$/, "");
-      codeSink.push(cleanBody);
-      const badge = (lang || "TEXT").toUpperCase();
-      blocks.push(
-        '<div class="code-card">' +
-          '<div class="code-card-head"><span>' + esc(badge) + '</span>' +
-          '<button type="button" class="code-copy-btn" data-copy-code="' + idx + '">Копировать</button></div>' +
-          '<pre><code>' + esc(cleanBody) + '</code></pre>' +
-        '</div>'
-      );
-      return "\n\x00CB" + (blocks.length - 1) + "\x00\n";
-    });
+    const rawLines = text.split("\n");
+    /** @type {string[]} */
+    const lines = [];
+    let li = 0;
+    while (li < rawLines.length) {
+      const fm = rawLines[li].match(/^\s*(`{3,}|~{3,})([a-zA-Z0-9_+#.-]*)[ \t]*$/);
+      if (fm) {
+        const fenceChar = fm[1][0];
+        const fenceLen = fm[1].length;
+        const lang = fm[2] || "";
+        const bodyLines = [];
+        li++;
+        const closeRe = new RegExp("^\\s*" + fenceChar + "{" + fenceLen + ",}\\s*$");
+        while (li < rawLines.length && !closeRe.test(rawLines[li])) {
+          bodyLines.push(rawLines[li]);
+          li++;
+        }
+        if (li < rawLines.length) li++;
+        const cleanBody = bodyLines.join("\n");
+        const cIdx = codeSink.length;
+        codeSink.push(cleanBody);
+        const badge = (lang || "TEXT").toUpperCase();
+        blocks.push(
+          '<div class="code-card">' +
+            '<div class="code-card-head"><span>' + esc(badge) + '</span>' +
+            '<button type="button" class="code-copy-btn" data-copy-code="' + cIdx + '">Копировать</button></div>' +
+            '<pre><code>' + esc(cleanBody) + '</code></pre>' +
+          '</div>'
+        );
+        lines.push("\x00CB" + (blocks.length - 1) + "\x00");
+        continue;
+      }
+      lines.push(rawLines[li]);
+      li++;
+    }
 
-    const lines = fenced.split("\n");
     const out = [];
     let i = 0;
     while (i < lines.length) {
@@ -518,29 +624,30 @@
         i++;
         continue;
       }
-      if (/^[-─━_=]{3,}$/.test(tr)) {
+      if (/^[-─━_=*]{3,}$/.test(tr) && tr.replace(/\s+/g, "").length >= 3 && !tr.includes("|")) {
         out.push("<hr>");
         i++;
         continue;
       }
-      const hm = tr.match(/^(#{1,4})\s+(.+)$/);
+      const hm = tr.match(/^(#{1,6})\s+(.+)$/);
       if (hm) {
         const lvl = hm[1].length;
         out.push("<h" + lvl + ">" + formatInlineMd(hm[2]) + "</h" + lvl + ">");
         i++;
         continue;
       }
-      // Markdown table
-      if (tr.startsWith("|") && tr.endsWith("|") && i + 1 < lines.length && /^\|[\s:\-|]+\|$/.test(lines[i + 1].trim())) {
-        const parseRow = ln => ln.trim().replace(/^\||\|$/g, "").split("|").map(c => c.trim());
-        const heads = parseRow(tr);
+      // Markdown table (strict or pipe-light)
+      if (tr.includes("|") && i + 1 < lines.length && isTableSepLine(lines[i + 1])) {
+        const heads = splitTableRow(tr);
         i += 2;
         const bodyRows = [];
-        while (i < lines.length && lines[i].trim().startsWith("|") && lines[i].trim().endsWith("|")) {
-          bodyRows.push(parseRow(lines[i]));
+        while (i < lines.length) {
+          const rowTr = lines[i].trim();
+          if (!rowTr || !rowTr.includes("|") || /^\x00CB\d+\x00$/.test(rowTr)) break;
+          bodyRows.push(splitTableRow(rowTr));
           i++;
         }
-        let tbl = '<div class="table-wrap"><table class="md-table"><thead><tr>' +
+        let tbl = '<div class="table-wrap" tabindex="0" role="region" aria-label="Таблица"><table class="md-table"><thead><tr>' +
           heads.map(h => "<th>" + formatInlineMd(h) + "</th>").join("") +
           "</tr></thead><tbody>";
         bodyRows.forEach(r => {
@@ -550,34 +657,47 @@
         out.push(tbl);
         continue;
       }
-      // Blockquote (neutral monochrome card — zero colored left border!)
+      // Blockquote & GitHub Alerts (neutral monochrome cards — zero colored left border!)
       if (tr.startsWith(">")) {
         const qLines = [];
         while (i < lines.length && lines[i].trim().startsWith(">")) {
           qLines.push(lines[i].trim().replace(/^>\s?/, ""));
           i++;
         }
-        out.push('<div class="md-quote">' + qLines.map(formatInlineMd).join("<br>") + '</div>');
+        const alertMatch = qLines.length ? qLines[0].match(/^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*(.*)$/i) : null;
+        if (alertMatch) {
+          const kindKey = alertMatch[1].toUpperCase();
+          const restFirst = (alertMatch[2] || "").trim();
+          const bodyMd = [restFirst, ...qLines.slice(1)].filter(Boolean).join("\n");
+          out.push(
+            '<div class="md-callout">' +
+              '<div class="md-callout-head">' + esc(ALERT_META[kindKey] || kindKey) + '</div>' +
+              (bodyMd ? '<div class="md-callout-body">' + renderMarkdown(bodyMd, codeSink) + '</div>' : '') +
+            '</div>'
+          );
+        } else {
+          out.push('<div class="md-quote">' + renderMarkdown(qLines.join("\n"), codeSink) + '</div>');
+        }
         continue;
       }
-      // Unordered list
-      if (/^[-*•]\s+/.test(tr)) {
-        const items = [];
-        while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i])) {
-          items.push(lines[i].replace(/^\s*[-*•]\s+/, ""));
-          i++;
+      // Unordered or ordered (including nested & task checklists)
+      if (/^[-*•+]\s+/.test(tr) || /^\d+[.)]\s+/.test(tr)) {
+        const listLines = [];
+        while (i < lines.length) {
+          const lRaw = lines[i];
+          const lTr = lRaw.trim();
+          if (!lTr) break;
+          if (/^\s*(?:[-*•+]|\d+[.)])\s+/.test(lRaw)) {
+            listLines.push(lRaw);
+            i++;
+          } else if (/^\s{2,}\S/.test(lRaw) && !/^\x00CB\d+\x00$/.test(lTr)) {
+            listLines.push(lRaw);
+            i++;
+          } else {
+            break;
+          }
         }
-        out.push("<ul>" + items.map(it => "<li>" + formatInlineMd(it) + "</li>").join("") + "</ul>");
-        continue;
-      }
-      // Ordered list
-      if (/^\d+[.)]\s+/.test(tr)) {
-        const items = [];
-        while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) {
-          items.push(lines[i].replace(/^\s*\d+[.)]\s+/, ""));
-          i++;
-        }
-        out.push("<ol>" + items.map(it => "<li>" + formatInlineMd(it) + "</li>").join("") + "</ol>");
+        out.push(renderNestedList(listLines));
         continue;
       }
       // Paragraph
@@ -585,9 +705,10 @@
       i++;
       while (i < lines.length) {
         const nxt = lines[i].trim();
-        if (!nxt || /^\x00CB\d+\x00$/.test(nxt) || /^(#{1,4})\s+/.test(nxt) || /^[-─━_=]{3,}$/.test(nxt) ||
-            /^[-*•]\s+/.test(nxt) || /^\d+[.)]\s+/.test(nxt) || nxt.startsWith(">") ||
-            (nxt.startsWith("|") && nxt.endsWith("|"))) break;
+        if (!nxt || /^\x00CB\d+\x00$/.test(nxt) || /^(#{1,6})\s+/.test(nxt) ||
+            (/^[-─━_=*]{3,}$/.test(nxt) && !nxt.includes("|")) ||
+            /^[-*•+]\s+/.test(nxt) || /^\d+[.)]\s+/.test(nxt) || nxt.startsWith(">") ||
+            (nxt.includes("|") && i + 1 < lines.length && isTableSepLine(lines[i + 1]))) break;
         pLines.push(nxt);
         i++;
       }
@@ -759,7 +880,53 @@
 
   // In-memory drafts never cross chat boundaries or leave the WebView.
   const drafts = new Map();
+  /** @type {Array<{localId:string,id:string,name:string,size:number,kind:string,previewUrl:string,status:string}>} */
+  const pendingAttachments = [];
+  let attachSeq = 0;
   let viewVersion = 0, submitting = false;
+  /** @param {number} bytes */
+  function formatByteSize(bytes){
+    const n = Number(bytes) || 0;
+    if (n < 1024) return n + " Б";
+    if (n < 1024 * 1024) return Math.round(n / 102.4) / 10 + " КБ";
+    return Math.round(n / 104857.6) / 10 + " МБ";
+  }
+  /** @param {{previewUrl:string}|undefined} item */
+  function revokeAttachPreview(item){
+    if (item && item.previewUrl && typeof URL !== "undefined" && typeof URL.revokeObjectURL === "function") {
+      try { URL.revokeObjectURL(item.previewUrl); } catch{}
+      item.previewUrl = "";
+    }
+  }
+  function clearPendingAttachments(){
+    while (pendingAttachments.length) revokeAttachPreview(pendingAttachments.pop());
+    renderAttachStrip();
+  }
+  function renderAttachStrip(){
+    const strip = document.getElementById("attach-strip");
+    if (!strip) return;
+    if (!pendingAttachments.length) {
+      strip.replaceChildren();
+      strip.classList.add("hidden");
+      return;
+    }
+    strip.classList.remove("hidden");
+    const fileSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
+    strip.innerHTML = pendingAttachments.map(a => {
+      const thumb = a.previewUrl
+        ? '<img class="attach-thumb" src="' + esc(a.previewUrl) + '" alt="' + esc(a.name) + '">'
+        : '<span class="attach-ico">' + fileSvg + '</span>';
+      const sub = a.status === "uploading" ? "Загрузка…" : formatByteSize(a.size);
+      return '<div class="attach-chip' + (a.status === "uploading" ? " uploading" : "") + '">' +
+        thumb +
+        '<div class="attach-meta">' +
+          '<span class="attach-name">' + esc(a.name) + '</span>' +
+          '<span class="attach-size">' + esc(sub) + '</span>' +
+        '</div>' +
+        '<button type="button" class="attach-remove" data-remove-attach="' + esc(a.localId) + '" aria-label="Удалить вложение">✕</button>' +
+      '</div>';
+    }).join("");
+  }
   function draftKey(){ return state.activeConvId ? "chat:"+state.activeConvId : "new:" + (state.composeProject || ""); }
   function changeTarget(nextKey){
     ++viewVersion;
@@ -861,7 +1028,7 @@
 
     if (canCallLiveApi()) {
       try {
-        const detail = await fetchDetail(targetId);
+        const detail = await fetchDetail(targetId, state.loadedAllConvId === targetId);
         if (state.activeConvId === targetId && version === viewVersion && ticket===detailEpoch) {
           state.activeConvDetail = detail;
           if (detail.status === "running" && !state.runningSinceTs) state.runningSinceTs = Date.now();
@@ -1019,9 +1186,9 @@
       (merged.elapsed ? ' · ' + esc(merged.elapsed) : '') +
       (totalTurns > 0 ? ' · ' + totalTurns + ' сообщ.' : '') + '</span>';
 
-    const key = JSON.stringify([state.activeConvId, merged.status, merged.last_reply, merged.hint,
+    const key = JSON.stringify([state.activeConvId, Boolean(det), merged.status, merged.last_reply, merged.last_user, merged.hint,
       merged.user_snippet, merged.reply_snippet, merged.recent_user_turns,
-      merged.turns, merged.dispatched_children, merged.live_activity, merged.pending_ui_question]);
+      merged.turns, merged.total_turns, merged.dispatched_children, merged.live_activity, merged.pending_ui_question]);
     if (msgsEl.renderKey === key) return;
     state.codeBlocks = [];
     state.msgRawTexts = [];
@@ -1029,21 +1196,29 @@
     const turns = [];
     if (det && Array.isArray(det.turns) && det.turns.length) {
       det.turns.forEach(t => {
-        if (t && (t.text || t.media?.length)) turns.push({
+        const atts = Array.isArray(t?.attachments) ? t.attachments : [];
+        if (t && (t.text || t.media?.length || atts.length)) turns.push({
           role: t.role === "user" ? "user" : "assistant",
           text: String(t.text || ""),
           created_at: t.created_at || "",
-          media: Array.isArray(t.media) ? t.media.filter(m=>m && Panel.media(m.url)) : []
+          media: Array.isArray(t.media) ? t.media.filter(m=>m && Panel.media(m.url)) : [],
+          attachments: atts
         });
       });
     } else {
-      const uTxt = (det && det.recent_user_turns && det.recent_user_turns[0]) || merged.user_snippet || "";
-      const aTxt = (det && det.last_reply) || merged.reply_snippet || merged.hint || "";
-      if (uTxt) turns.push({ role: "user", text: uTxt, created_at: "", media: [] });
-      if (aTxt) turns.push({ role: "assistant", text: aTxt, created_at: "", media: [] });
+      const uTxt = (det && det.recent_user_turns && det.recent_user_turns[0]) || merged.last_user || merged.user_snippet || "";
+      const aTxt = (det && det.last_reply) || merged.last_reply || merged.reply_snippet || merged.hint || "";
+      if (uTxt) turns.push({ role: "user", text: uTxt, created_at: "", media: [], attachments: [] });
+      if (aTxt) turns.push({ role: "assistant", text: aTxt, created_at: "", media: [], attachments: [] });
     }
 
+    const hiddenOlderCount = (det && totalTurns > turns.length) ? (totalTurns - turns.length) : 0;
     let html = "";
+    if (hiddenOlderCount > 0 && canCallLiveApi()) {
+      html += '<div class="load-more-wrap">' +
+        '<button type="button" class="load-more-btn" id="btn-load-older" data-load-older="1">Показать более ранние сообщения (ещё ' + hiddenOlderCount + ')</button>' +
+      '</div>';
+    }
     const children = (det && Array.isArray(det.dispatched_children) && det.dispatched_children.length)
       ? det.dispatched_children
       : (conv && Array.isArray(conv.dispatched_children) ? conv.dispatched_children : []);
@@ -1067,12 +1242,21 @@
           '</div>';
       }
     } else {
+      const clipIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>';
+      const imgIco = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>';
       turns.forEach((t, idx) => {
         const isLastAssistant = (t.role === "assistant" && idx === turns.length - 1);
         const timeStr = formatMsgTime(t.created_at);
         html += '<div class="msg-row ' + t.role + '">';
         if (t.role === "user") {
-          html += '<div class="bubble-user">' + esc(t.text) + '</div>';
+          let uInner = "";
+          if (t.attachments && t.attachments.length) {
+            uInner += '<div class="user-attach-list">' +
+              t.attachments.map(a => '<span class="user-attach-chip">' + (a.kind === "image" ? imgIco : clipIco) + '<span>' + esc(a.name || "Вложение") + '</span></span>').join("") +
+            '</div>';
+          }
+          if (t.text.trim()) uInner += '<div>' + esc(t.text) + '</div>';
+          html += '<div class="bubble-user">' + uInner + '</div>';
           if (timeStr) html += '<div class="msg-time">' + esc(timeStr) + '</div>';
         } else {
           const msgIdx = state.msgRawTexts.length;
@@ -1397,7 +1581,7 @@
           const prevTurnsLen = (state.activeConvDetail && Array.isArray(state.activeConvDetail.turns)) ? state.activeConvDetail.turns.length : 0;
           try {
             const version = viewVersion,ticket=++detailEpoch;
-            const nextDet = await fetchDetail(state.activeConvId);
+            const nextDet = await fetchDetail(state.activeConvId, state.loadedAllConvId === state.activeConvId);
             if (version !== viewVersion || ticket!==detailEpoch) return;
             state.activeConvDetail = nextDet;
             if (nextDet.status === "running" && !state.runningSinceTs) state.runningSinceTs = Date.now();
@@ -1579,14 +1763,97 @@
   function updateSendEnabled(){
     const el = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     const btn = /** @type {HTMLButtonElement} */ (document.getElementById("btn-send"));
-    if (btn && el) btn.disabled = submitting || !el.value.trim() || !navigator.onLine || state.authDenied;
+    const hasReadyAttach = pendingAttachments.some(a => a.status === "ready");
+    const hasUploading = pendingAttachments.some(a => a.status === "uploading");
+    if (btn && el) btn.disabled = submitting || hasUploading || (!el.value.trim() && !hasReadyAttach) || !navigator.onLine || state.authDenied;
+  }
+
+  /** @param {File} file */
+  async function uploadAttachmentFile(file){
+    if (!file || state.authDenied) return;
+    if (!canCallLiveApi()) {
+      showToast("Вложения работают в живом режиме — отправь файл прямо в чат бота");
+      return;
+    }
+    if (!navigator.onLine) {
+      showToast("Нет сети");
+      return;
+    }
+    if (pendingAttachments.length >= 5) {
+      showToast("Максимум 5 файлов за сообщение");
+      return;
+    }
+    if (!file.size) {
+      showToast("Пустой файл не прикреплён");
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      showToast("Файл больше 15 МБ");
+      return;
+    }
+    const isImg = Boolean((file.type && file.type.startsWith("image/")) || /\.(?:png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name || ""));
+    const fallbackName = isImg ? ("screenshot-" + new Date().toISOString().slice(11, 19).replace(/:/g, "") + ".png") : "file.bin";
+    const localId = "att_" + (++attachSeq);
+    const previewUrl = (isImg && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") ? URL.createObjectURL(file) : "";
+    const item = { localId, id: "", name: file.name || fallbackName, size: file.size, kind: isImg ? "image" : "file", previewUrl, status: "uploading" };
+    pendingAttachments.push(item);
+    renderAttachStrip();
+    updateSendEnabled();
+    try {
+      const headers = buildAuthHeaders({
+        "Content-Type": file.type || "application/octet-stream",
+        "X-Filename": encodeURIComponent(item.name)
+      });
+      const resp = await fetch("/api/upload", { ...fetchPolicy, method: "POST", headers, body: file, signal: ac.signal });
+      if (resp.status === 401 || resp.status === 403) { denyAccess(); throw Error("Откройте панель из бота"); }
+      const data = await resp.json().catch(() => null);
+      if (state.authDenied) throw Error("Откройте панель из бота");
+      if (!resp.ok || !Panel.record(data) || !data.ok || typeof data.id !== "string" || !data.id) {
+        throw Error("Не удалось загрузить файл");
+      }
+      if (!pendingAttachments.includes(item)) return;
+      item.id = data.id;
+      if (typeof data.name === "string" && data.name) item.name = data.name;
+      if (typeof data.kind === "string" && data.kind) item.kind = data.kind;
+      item.status = "ready";
+      haptic("select");
+      renderAttachStrip();
+    } catch(err){
+      const idx = pendingAttachments.indexOf(item);
+      if (idx !== -1) pendingAttachments.splice(idx, 1);
+      revokeAttachPreview(item);
+      renderAttachStrip();
+      if (!ac.signal.aborted) showToast(err instanceof Error ? err.message : "Ошибка загрузки файла");
+    } finally {
+      updateSendEnabled();
+    }
+  }
+
+  /** @param {FileList|File[]|null} fileList */
+  function handleIncomingFiles(fileList){
+    const files = Array.from(fileList || []).filter(Boolean);
+    if (!files.length) return;
+    if (!canCallLiveApi()) {
+      showToast("Вложения работают в живом режиме — отправь файл прямо в чат бота");
+      return;
+    }
+    const freeSlots = Math.max(0, 5 - pendingAttachments.length);
+    if (!freeSlots) {
+      showToast("Максимум 5 файлов за сообщение");
+      return;
+    }
+    if (files.length > freeSlots) showToast("Добавлены первые " + freeSlots + " из " + files.length);
+    files.slice(0, freeSlots).forEach(f => uploadAttachmentFile(f));
   }
 
   async function submitComposer(overrideText){
     const input = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     const prompt = String(overrideText != null ? overrideText : input.value).trim();
-    if (!prompt || submitting || state.authDenied) return;
+    const attached = overrideText == null ? pendingAttachments.filter(a => a.status === "ready" && a.id) : [];
+    const uploading = overrideText == null && pendingAttachments.some(a => a.status === "uploading");
+    if (uploading || (!prompt && !attached.length) || submitting || state.authDenied) return;
     const key = draftKey(), original = input.value;
+    /** @type {Record<string,unknown>} */
     let payload;
     if (state.activeConvId) {
       payload = { action: "followup", conv_id: state.activeConvId, prompt };
@@ -1595,6 +1862,7 @@
     } else {
       payload = { action: "triage", prompt };
     }
+    if (attached.length) payload.attachments = attached.map(a => a.id);
 
     haptic("impact");
     submitting = true;
@@ -1605,6 +1873,16 @@
       if (overrideText == null) {
         if (drafts.get(key) === original) drafts.delete(key);
         if (key === draftKey() && input.value === original) { input.value = ""; autoGrowInput(); }
+        if (attached.length) {
+          const sentIds = new Set(attached.map(a => a.localId));
+          for (let i = pendingAttachments.length - 1; i >= 0; i--) {
+            if (sentIds.has(pendingAttachments[i].localId)) {
+              revokeAttachPreview(pendingAttachments[i]);
+              pendingAttachments.splice(i, 1);
+            }
+          }
+          renderAttachStrip();
+        }
       }
       showToast("Отправлено");
       if (canCallLiveApi()) {
@@ -1615,7 +1893,7 @@
         refreshState(true);
       }
     } catch(err){
-      showToast(err.message);
+      showToast(err instanceof Error ? err.message : "Ошибка отправки");
     } finally {
       submitting = false;
       input.closest(".composer-pill").removeAttribute("aria-busy");
@@ -1905,6 +2183,69 @@
 
   document.getElementById("btn-mic").addEventListener("click", toggleVoiceDictation, sig);
   document.getElementById("btn-send").addEventListener("click", () => submitComposer(), sig);
+  const attachBtnEl = document.getElementById("btn-attach");
+  const fileInputEl = field("file-input");
+  const composerPillEl = document.getElementById("composer-pill");
+  if (attachBtnEl && fileInputEl) {
+    attachBtnEl.addEventListener("click", () => {
+      if (state.authDenied) return;
+      haptic("select");
+      if (!canCallLiveApi()) {
+        showToast("Вложения работают в живом режиме — отправь файл прямо в чат бота");
+        return;
+      }
+      fileInputEl.click();
+    }, sig);
+    fileInputEl.addEventListener("change", () => {
+      if (fileInputEl.files && fileInputEl.files.length) handleIncomingFiles(fileInputEl.files);
+      fileInputEl.value = "";
+    }, sig);
+  }
+  document.addEventListener("paste", e => {
+    if (state.authDenied || anyDialogOpen()) return;
+    const cd = e.clipboardData;
+    if (!cd) return;
+    /** @type {File[]} */
+    const files = [];
+    if (cd.items && cd.items.length) {
+      for (let i = 0; i < cd.items.length; i++) {
+        if (cd.items[i].kind === "file") {
+          const f = cd.items[i].getAsFile();
+          if (f) files.push(f);
+        }
+      }
+    } else if (cd.files && cd.files.length) {
+      for (let i = 0; i < cd.files.length; i++) files.push(cd.files[i]);
+    }
+    if (!files.length) return;
+    e.preventDefault();
+    handleIncomingFiles(files);
+  }, sig);
+  if (composerPillEl) {
+    let dragDepth = 0;
+    composerPillEl.addEventListener("dragenter", e => {
+      if (state.authDenied || !e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+      e.preventDefault();
+      dragDepth++;
+      composerPillEl.classList.add("drop-active");
+    }, sig);
+    composerPillEl.addEventListener("dragover", e => {
+      if (state.authDenied || !e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+    }, sig);
+    composerPillEl.addEventListener("dragleave", () => {
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) composerPillEl.classList.remove("drop-active");
+    }, sig);
+    composerPillEl.addEventListener("drop", e => {
+      dragDepth = 0;
+      composerPillEl.classList.remove("drop-active");
+      if (state.authDenied || !e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      handleIncomingFiles(e.dataTransfer.files);
+    }, sig);
+  }
 
   const chatInput = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
   chatInput.addEventListener("input", autoGrowInput, sig);
@@ -1939,6 +2280,47 @@
     if (extLink && inTelegram && tg && typeof tg.openLink === "function") {
       e.preventDefault();
       try { tg.openLink(extLink.dataset.extLink); } catch{ window.open(extLink.dataset.extLink, "_blank", "noopener"); }
+      return;
+    }
+
+    const removeAttBtn = closest(e,"[data-remove-attach]");
+    if (removeAttBtn) {
+      const lid = removeAttBtn.dataset.removeAttach;
+      const idx = pendingAttachments.findIndex(a => a.localId === lid);
+      if (idx !== -1) {
+        revokeAttachPreview(pendingAttachments[idx]);
+        pendingAttachments.splice(idx, 1);
+        renderAttachStrip();
+        updateSendEnabled();
+        haptic("select");
+      }
+      return;
+    }
+
+    const loadOlderBtn = /** @type {HTMLButtonElement|null} */ (closest(e,"[data-load-older]"));
+    if (loadOlderBtn && state.activeConvId && canCallLiveApi()) {
+      const targetId = state.activeConvId;
+      const version = viewVersion;
+      const ticket = ++detailEpoch;
+      loadOlderBtn.disabled = true;
+      loadOlderBtn.textContent = "Загружаю всю историю…";
+      const prevHeight = chatCanvas.scrollHeight;
+      const prevTop = chatCanvas.scrollTop;
+      try {
+        const detail = await fetchDetail(targetId, true);
+        if (state.activeConvId === targetId && version === viewVersion && ticket === detailEpoch) {
+          state.loadedAllConvId = targetId;
+          state.activeConvDetail = detail;
+          renderChatThread();
+          const delta = chatCanvas.scrollHeight - prevHeight;
+          if (delta > 0) chatCanvas.scrollTop = prevTop + delta;
+        }
+      } catch(err){
+        if (version === viewVersion && ticket === detailEpoch) {
+          loadOlderBtn.disabled = false;
+          showToast("Не удалось загрузить историю: " + (err instanceof Error ? err.message : "ошибка"));
+        }
+      }
       return;
     }
 
@@ -2299,6 +2681,7 @@
     clearTimeout(toastTimer);
     clearTimeout(bannerTimer);
     streamController?.abort();
+    clearPendingAttachments();
     revokeAllMediaBlobs();
     ac.abort();
   });

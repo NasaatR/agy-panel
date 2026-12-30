@@ -309,3 +309,70 @@ scenario('Nested inline code inside markdown link unrolls cleanly without raw st
   assert.match(txt,/api_docs/);
   assert.doesNotMatch(txt,/ST\d/);
 });
+scenario('Rich Markdown renders alerts, checklists, nested lists, fences, snake_case, and full history loader',{live:true,width:390},async p=>{
+  await p.evaluate(()=>{
+    const md=[
+      '### Итоги релиза',
+      '',
+      '> [!IMPORTANT]',
+      '> Проверь `read_file` и `snake_case_name`, а также ***жирный курсив*** и _курсив_.',
+      '',
+      '- [x] Готовый пункт',
+      '- [ ] Следующий шаг',
+      '  - Вложенный подпункт',
+      '',
+      '~~~~python',
+      'print("ok")',
+      '~~~~',
+      '',
+      'Параметр | Значение',
+      '---|---',
+      'Статус | Готово'
+    ].join('\n');
+    window.host.details.clip={id:'clip',total_turns:5,turns:[
+      {role:'user',text:'',attachments:[{kind:'image',name:'frame.png'}]},
+      {role:'assistant',text:md}
+    ]};
+    window.host.details['clip:all']={id:'clip',total_turns:5,turns:[
+      {role:'user',text:'Самый первый запрос'},
+      {role:'assistant',text:'Первый ответ'},
+      {role:'user',text:'',attachments:[{kind:'image',name:'frame.png'}]},
+      {role:'assistant',text:md}
+    ]};
+  });
+  await chat(p,'clip');
+  await p.waitForSelector('#thread-messages .md-callout');
+  assert.equal(await p.locator('#thread-messages .task-item.done').count(),1);
+  assert.equal(await p.locator('#thread-messages .task-item').count(),2);
+  assert.equal(await p.locator('#thread-messages ul ul').count(),1);
+  assert.equal(await p.locator('#thread-messages .user-attach-chip').count(),1);
+  assert.equal(await p.locator('#thread-messages .code-card').count(),1);
+  assert.equal(await p.locator('#thread-messages table.md-table').count(),1);
+  assert.match(await p.textContent('#thread-messages'),/snake_case_name/);
+  assert.equal(await p.locator('#thread-messages em', {hasText:'case'}).count(),0);
+  await geometry(p);
+  await p.click('#btn-load-older');
+  await p.waitForFunction(()=>document.querySelector('#thread-messages').textContent.includes('Самый первый запрос'));
+});
+scenario('File input upload and clipboard image paste attach, render chips, and dispatch cleanly',{live:true,width:390},async p=>{
+  await p.setInputFiles('#file-input',{name:'бюджет.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 test')});
+  await p.waitForSelector('#attach-strip .attach-chip:not(.uploading)');
+  assert.equal((await state(p)).uploads.length,1);
+  assert.equal((await state(p)).uploads[0].name,'бюджет.pdf');
+  assert.equal(await p.isDisabled('#btn-send'),false);
+  await geometry(p);
+  await p.evaluate(()=>{
+    const dt=new DataTransfer();
+    const bytes=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,13]);
+    dt.items.add(new File([bytes],'paste.png',{type:'image/png'}));
+    const ev=new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true});
+    document.getElementById('chat-input').dispatchEvent(ev);
+  });
+  await p.waitForFunction(()=>document.querySelectorAll('#attach-strip .attach-chip:not(.uploading)').length===2);
+  assert.equal((await state(p)).uploads.length,2);
+  await p.locator('#attach-strip .attach-remove').first().click();
+  assert.equal(await p.locator('#attach-strip .attach-chip').count(),1);
+  await p.click('#btn-send');
+  await p.waitForSelector('#attach-strip.hidden',{state:'attached'});
+  assert.deepEqual((await state(p)).actions[0],{action:'triage',prompt:'',attachments:['up2']});
+});
