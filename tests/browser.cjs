@@ -18,7 +18,7 @@ function launch(){
   return chromium.launch({executablePath,headless:true,args:['--disable-dev-shm-usage','--disable-gpu']});
 }
 async function pageFor(browser,options={}){
-  const {width=390,height=844,theme='dark',live=false,initData='',data=fixture,telegram=true,query='',reducedMotion='reduce',mobile=width<600}=options;
+  const {width=390,height=844,theme='dark',live=false,initData='',data=fixture,telegram=true,query='',reducedMotion='reduce',mobile=width<600,realFetch=false}=options;
   const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,colorScheme:theme,reducedMotion});
   page.setDefaultTimeout(3500);
   const errors=[];
@@ -32,12 +32,12 @@ async function pageFor(browser,options={}){
       Object.defineProperty(window,key,{get(){throw new DOMException('unavailable','SecurityError');}});
     }
   });
-  await page.addInitScript(({data,theme,live,initData,telegram})=>{
+  await page.addInitScript(({data,theme,live,initData,telegram,realFetch})=>{
     const hooks=new Map();
-    const host=window.host={calls:[],sends:[],hits:[],haptics:[],status:200,events:[],counter:0,data,details:{},uploads:[],copy:'',fire:name=>hooks.get(name)?.(),actions:[],deniedClipboard:false};
+    const host=window.host={calls:[],sends:[],hits:[],haptics:[],status:200,events:[],eventAborts:[],counter:0,data,details:{},uploads:[],copy:'',fire:name=>hooks.get(name)?.(),actions:[],deniedClipboard:false};
     if(telegram)window.Telegram={WebApp:{
       platform:'test',initData:initData||(live?crypto.randomUUID():''),themeParams:{bg_color:theme==='dark'?'#192457':'#defafc'},colorScheme:theme,
-      ready:()=>host.calls.push('ready'),expand:()=>host.calls.push('expand'),isVersionAtLeast:()=>true,
+      ready:()=>host.calls.push('ready'),expand:()=>host.calls.push('expand'),close:()=>host.calls.push('close'),isVersionAtLeast:()=>true,
       disableVerticalSwipes:()=>host.calls.push('lock'),setBackgroundColor:c=>host.background=c,
       setHeaderColor:c=>host.header=c,setBottomBarColor:c=>host.bottom=c,
       sendData:v=>host.sends.push(JSON.parse(v)),onEvent:(k,fn)=>hooks.set(k,fn),offEvent:k=>hooks.delete(k),
@@ -48,14 +48,22 @@ async function pageFor(browser,options={}){
       writeText:async s=>{if(host.deniedClipboard)throw Error();host.copy=s;},
       readText:async()=>{if(host.deniedClipboard)throw Error();return host.copy;}
     }});
+    if(realFetch)return;
     window.fetch=async(path,opt={})=>{
       const reqPath=String(path).replace(/^https:\/\/[^/]+/,'');
       const isStrBody=typeof opt.body==='string';
       const body=isStrBody?JSON.parse(opt.body):null;
       host.hits.push({url:String(path),path:reqPath,body,redirect:opt.redirect,mode:opt.mode,auth:!!opt.headers['X-Telegram-Init-Data'],noScreen:opt.headers['X-Pinggy-No-Screen']||''});
-      if(host.override){const r=await host.override(reqPath,opt);if(r)return r;}
+      if(host.override){const r=await host.override(reqPath,opt,String(path));if(r)return r;}
       if(host.status!==200)return Response.json({error:'sensitive upstream message'},{status:host.status});
-      if(reqPath==='/api/events')return new Response(new ReadableStream({start(c){host.events.push(c);}}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
+      if(reqPath==='/api/events')return new Response(new ReadableStream({start(c){
+        const idx=host.events.length;
+        host.events.push(c);
+        opt.signal?.addEventListener('abort',()=>{
+          host.eventAborts.push(idx);
+          try{c.error(new DOMException('Aborted','AbortError'));}catch{}
+        },{once:true});
+      }}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
       if(reqPath==='/api/state')return Response.json(host.data);
       if(reqPath==='/api/settings'){host.data.settings=body.patch;return Response.json({settings:body.patch});}
       if(reqPath==='/api/upload'){
@@ -82,7 +90,8 @@ async function pageFor(browser,options={}){
       }
       throw Error('unexpected network request');
     };
-  },{data,theme,live,initData,telegram});
+  },{data,theme,live,initData,telegram,realFetch});
+  if(options.beforeGoto)await options.beforeGoto(page);
   await page.goto('https://panel.test/agy-panel/'+(query||(live?'':'?d='+packed(data))));
   await page.waitForFunction(()=>document.querySelector('#home-recent-box')?.children.length>0 || !document.querySelector('#thread-view').classList.contains('hidden') || !document.querySelector('#connection-note').classList.contains('hidden'),null,{timeout:2500}).catch(()=>{throw Error('Startup '+errors.join('; '));});
   return {page,errors};

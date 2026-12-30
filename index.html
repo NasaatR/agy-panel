@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Q292A11lprEzbEZ/xor37BgfEualbnmEeVMQ9WJDNMM=' https://telegram.org/js/telegram-web-app.js; connect-src 'self' https://*.trycloudflare.com https://*.free.pinggy.net https://*.pinggy-free.link; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ZPBbnzXZX7Ov7kupxznbZNUowuc7XHhs1WyVWjzClT4=' https://telegram.org/js/telegram-web-app.js; connect-src 'self' https://*.trycloudflare.com https://*.free.pinggy.net https://*.free.pinggy.link https://*.pinggy-free.link; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23161616'/%3E%3Cg fill='none' stroke='%23F0F0F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3Crect x='4.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
@@ -50,7 +50,7 @@ a:hover{text-decoration-color:var(--fg)}
 
 /* Viewport-locked one-handed mobile shell (immune to iOS WKWebView keyboard jump) */
 .shell{
-  position:fixed;top:0;left:50%;transform:translateX(-50%);
+  position:fixed;top:var(--vv-top,0px);left:50%;transform:translateX(-50%);
   width:100%;max-width:760px;height:var(--app-h,100dvh);
   display:flex;flex-direction:column;background:var(--bg);
   overflow:hidden;
@@ -311,11 +311,13 @@ a:hover{text-decoration-color:var(--fg)}
 }
 .attach-strip::-webkit-scrollbar{display:none}
 .attach-chip{
-  flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;max-width:240px;min-height:44px;
+  flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;max-width:260px;min-height:44px;
   padding:0 0 0 7px;border-radius:11px;background:var(--card);border:1px solid var(--border-strong);
   font-size:12.5px;color:var(--fg);
 }
 .attach-chip.uploading{opacity:.72}
+.attach-chip.error{border-color:var(--err)}
+.attach-chip.error .attach-size{color:var(--err)}
 .attach-thumb{width:30px;height:30px;border-radius:7px;object-fit:cover;flex:0 0 auto;background:var(--surface);border:1px solid var(--border)}
 .attach-ico{
   width:30px;height:30px;border-radius:7px;flex:0 0 auto;background:var(--surface);border:1px solid var(--border);
@@ -324,11 +326,12 @@ a:hover{text-decoration-color:var(--fg)}
 .attach-meta{min-width:0;display:flex;flex-direction:column;gap:1px}
 .attach-name{font-size:12.5px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:126px;color:var(--fg)}
 .attach-size{font-size:11px;color:var(--muted);white-space:nowrap}
-.attach-remove{
+.attach-retry,.attach-remove{
   width:44px;height:44px;min-width:44px;min-height:44px;flex:0 0 auto;border-radius:50%;border:0;
-  background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;
+  background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:15px;
 }
-.attach-remove:hover,.attach-remove:active{background:var(--elevated);color:var(--fg)}
+.attach-retry{color:var(--fg);font-size:17px}
+.attach-retry:hover,.attach-retry:active,.attach-remove:hover,.attach-remove:active{background:var(--elevated);color:var(--fg)}
 .attach-btn-wrap{position:relative;overflow:hidden}
 .file-input-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;margin:0;padding:0}
 .composer-pill.drop-active{border-color:var(--fg);background:var(--card)}
@@ -364,6 +367,19 @@ a:hover{text-decoration-color:var(--fg)}
   position:absolute;left:0;right:0;bottom:0;padding:4px 7px;font-size:11px;color:#F2F2F2;
   background:linear-gradient(transparent,rgba(0,0,0,.78));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left;
 }
+
+.pending-question-card{
+  margin:4px 0 2px;padding:11px 14px;border-radius:14px;
+  background:var(--surface);border:1px solid var(--border-strong);color:var(--fg);
+  min-width:0;max-width:100%;overflow-wrap:anywhere;
+}
+.pending-question-head{
+  font-size:12px;font-weight:650;letter-spacing:.03em;text-transform:uppercase;
+  color:var(--muted);margin-bottom:6px;
+}
+.pending-question-body{font-size:14.5px;line-height:1.55;padding:0}
+.pending-question-body > *:first-child{margin-top:0}
+.pending-question-body > *:last-child{margin-bottom:0}
 
 .msg-actions{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px;align-items:center}
 .action-chip{
@@ -701,7 +717,9 @@ svg{flex:none}
 #btn-refresh{color:var(--muted)}
 #btn-refresh[aria-busy=true] svg{animation:rotate .75s linear infinite}
 @keyframes rotate{to{transform:rotate(360deg)}}
-.connection-note{flex:none;display:flex;align-items:center;padding:0 12px;gap:6px;min-height:44px;background:var(--surface);font-size:13px;justify-content:space-between}
+.connection-note{flex:none;display:flex;flex-wrap:wrap;align-items:center;padding:2px 12px;gap:2px 8px;min-height:44px;background:var(--surface);font-size:13px;justify-content:space-between}
+.connection-note > span{min-width:0;flex:1 1 140px;overflow-wrap:anywhere}
+.connection-actions{display:inline-flex;align-items:center;flex-wrap:wrap;gap:4px;flex:0 0 auto;max-width:100%}
 .connection-note button{flex:none;text-decoration:underline;text-underline-offset:3px;color:var(--fg)}
 #pull-hint{position:absolute;z-index:4;top:3px;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--card);border-radius:20px;font-size:13px;padding:8px 14px;box-shadow:0 4px 12px #0002;pointer-events:none}
 .chat-canvas{padding:6px 14px 18px;transition:transform .2s var(--ease);touch-action:auto}
@@ -872,6 +890,12 @@ svg{flex:none}
 .short .sheet-drag-zone{padding-block:3px}
 .short .sheet-foot{padding-top:4px}
 .short .bottom-dock{padding-block:3px calc(3px + var(--safe-b))}
+html[data-kbd="1"]{--safe-b:0px}
+html[data-kbd="1"] .bottom-nav,
+html[data-kbd="1"] .drawer-foot,
+html[data-kbd="1"] .drawer-filters #sidebar-proj-pills{display:none}
+html[data-kbd="1"] .bottom-dock{padding-block:4px 6px}
+html[data-kbd="1"] .composer-pill{gap:2px}
 @media(prefers-reduced-motion:reduce){
   button:active:not(.jump-bottom){transform:none!important}
 }
@@ -906,7 +930,13 @@ svg{flex:none}
     </div>
   </header>
 
-  <div class="connection-note hidden" id="connection-note" role="status"><span id="connection-message"></span><button class="link-btn" id="retry">Повторить</button></div>
+  <div class="connection-note hidden" id="connection-note" role="status">
+    <span id="connection-message"></span>
+    <div class="connection-actions">
+      <button type="button" class="link-btn" id="retry">Повторить</button>
+      <button type="button" class="link-btn" id="btn-reopen-panel" hidden>Переоткрыть панель</button>
+    </div>
+  </div>
   <div class="chat-canvas-wrap">
     <div id="pull-hint" class="hidden" role="status">Обновить</div>
     <main class="chat-canvas" id="chat-canvas">
@@ -933,6 +963,9 @@ svg{flex:none}
           <div class="thread-meta-pill" id="thread-meta-pill"></div>
         </div>
         <div id="thread-messages" style="display:flex;flex-direction:column;gap:16px"></div>
+        <div class="typing-row hidden" id="live-typing-row">
+          <span class="dot ok pulse"></span><span id="live-typing-text"></span><span class="typing-sub" id="live-typing-sec"></span>
+        </div>
       </section>
     </main>
     <button type="button" class="jump-bottom" id="jump-bottom-btn" aria-label="Прокрутить вниз">↓ Вниз</button>
@@ -1406,7 +1439,7 @@ const Panel = (() => {
       if (!known) projects.push({key,label});
       return {...c,project_key:key,project_label:label,status:status(c.status)};
     });
-    return {version:data.version,machine:data.machine,conversations,projects,
+    return {version:data.version,machine:data.machine,rev:Number.isSafeInteger(data.rev)?data.rev:null,conversations,projects,
       settings:record(data.settings)?data.settings:{},work_status:record(data.work_status)?data.work_status:null};
   }
   return {normalize,patch,appearance,encode,decode,theme,hash,status,priority,matches,media,apiOrigin,cleanAddress,safeLink,command,payload,record};
@@ -1423,6 +1456,16 @@ const Panel = (() => {
   function tgCan(minVer){
     return Boolean(inTelegram && tg && typeof tg.isVersionAtLeast === "function" && tg.isVersionAtLeast(minVer));
   }
+  function canCloseTelegramPanel(){
+    const raw = /** @type {{close?: unknown}|null} */ (/** @type {unknown} */ (tg));
+    return Boolean(inTelegram && raw && typeof raw.close === "function");
+  }
+  function closeTelegramPanel(){
+    const raw = /** @type {{close?: () => void}|null} */ (/** @type {unknown} */ (tg));
+    if (inTelegram && raw && typeof raw.close === "function") {
+      try { raw.close(); } catch{}
+    }
+  }
   const bootEl = document.getElementById("agy-boot");
   let boot = {};
   try { boot = bootEl ? JSON.parse(bootEl.textContent || "{}") : {}; } catch{}
@@ -1430,28 +1473,66 @@ const Panel = (() => {
   const ac = new AbortController();
   const sig = { signal: ac.signal };
 
+  let fullViewportH = 0;
+  let lastViewportW = 0;
+  let vvScrollRaf = 0;
+  /** @param {Element|null} node */
+  function isEditableElement(node){
+    if (!(node instanceof HTMLElement)) return false;
+    const tag = node.tagName;
+    return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || node.isContentEditable;
+  }
   function syncViewportHeight(){
-    let h = window.innerHeight || 0;
-    const tgHeight = inTelegram && (tg.viewportStableHeight || tg.viewportHeight);
-    if (tgHeight > 180) h = Math.min(h || tgHeight, tgHeight);
+    const vv = window.visualViewport || null;
+    const w = Math.round((vv && vv.width) || window.innerWidth || 0);
+    const layoutH = window.innerHeight || 0;
+    const tgStableH = (inTelegram && tg && typeof tg.viewportStableHeight === "number" && tg.viewportStableHeight > 180) ? tg.viewportStableHeight : 0;
+    const tgH = (inTelegram && tg && typeof tg.viewportHeight === "number" && tg.viewportHeight > 180) ? tg.viewportHeight : 0;
+    const vvH = (vv && vv.scale === 1 && vv.height > 160) ? vv.height : 0;
+    const vvTop = (vv && vv.scale === 1 && typeof vv.offsetTop === "number" && vv.offsetTop > 0) ? Math.round(vv.offsetTop) : 0;
+
     for (const edge of ["top","bottom","left","right"]) {
       const px = [tg?.safeAreaInset, tg?.contentSafeAreaInset].reduce((sum,item) => sum + Math.max(0,Number(item?.[edge])||0),0);
       document.documentElement.style.setProperty("--inset-"+edge,px+"px");
     }
-    if (window.visualViewport && window.visualViewport.scale === 1 && window.visualViewport.height > 160) {
-      h = Math.min(h || window.visualViewport.height, window.visualViewport.height);
+
+    if (Math.abs(w - lastViewportW) > 40) {
+      fullViewportH = 0;
+      lastViewportW = w;
     }
-    document.documentElement.classList.toggle("short",h<520);
+    const candidateFull = Math.max(layoutH, tgStableH, tgH, vvH);
+    if (candidateFull > fullViewportH) fullViewportH = candidateFull;
+
+    let h = layoutH;
+    const tgEffective = tgH || tgStableH;
+    if (tgEffective > 180) h = Math.min(h || tgEffective, tgEffective);
+    if (vvH > 160) h = Math.min(h || vvH, vvH);
+
+    const baseline = fullViewportH || layoutH || h;
+    const shrinkPx = Math.max(0, baseline - (h || baseline));
+    const inputFocused = isEditableElement(document.activeElement);
+    const kbdOpen = shrinkPx >= 120 && (inputFocused || (vvH > 0 && layoutH - vvH >= 120));
+
+    document.documentElement.classList.toggle("short", h > 0 && h < 520);
     if (h > 160) {
       document.documentElement.style.setProperty("--app-h", Math.round(h) + "px");
     }
-    if (window.scrollY && (!window.visualViewport || visualViewport.scale===1)) window.scrollTo(0,0);
+    document.documentElement.style.setProperty("--vv-top", (kbdOpen ? vvTop : 0) + "px");
+    document.documentElement.dataset.kbd = kbdOpen ? "1" : "0";
+    if (window.scrollY && (!vv || vv.scale === 1)) window.scrollTo(0, 0);
+  }
+  function scheduleViewportSync(){
+    if (vvScrollRaf) return;
+    vvScrollRaf = requestAnimationFrame(() => {
+      vvScrollRaf = 0;
+      if (!ac.signal.aborted) syncViewportHeight();
+    });
   }
   syncViewportHeight();
   window.addEventListener("resize", syncViewportHeight, sig);
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", syncViewportHeight, sig);
-    window.visualViewport.addEventListener("scroll", syncViewportHeight, sig);
+    window.visualViewport.addEventListener("scroll", scheduleViewportSync, sig);
   }
   if (inTelegram && tg && typeof tg.onEvent === "function") {
     for (const event of ["viewportChanged","safeAreaChanged","contentSafeAreaChanged","fullscreenChanged"]) {
@@ -1473,10 +1554,24 @@ const Panel = (() => {
       return (v === "dark" || v === "light") ? v : "";
     } catch{ return ""; }
   }
+  const SEEN_LIMIT = 500;
   function loadSeenMap(){
-    try { return Object.assign(Object.create(null), JSON.parse(localStorage.getItem(SEEN_KEY) || "{}")); } catch{ return {}; }
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SEEN_KEY) || "{}");
+      if (!Panel.record(parsed)) return Object.create(null);
+      const entries = Object.entries(parsed).filter(([, v]) => typeof v === "string").slice(-SEEN_LIMIT);
+      return Object.assign(Object.create(null), Object.fromEntries(entries));
+    } catch{ return Object.create(null); }
   }
-  function saveSeenMap(m){ try { localStorage.setItem(SEEN_KEY, JSON.stringify(m)); } catch{} }
+  function pruneSeenMap(m){
+    const keys = Object.keys(m);
+    if (keys.length <= SEEN_LIMIT) return;
+    for (let i = 0; i < keys.length - SEEN_LIMIT; i++) delete m[keys[i]];
+  }
+  function saveSeenMap(m){
+    pruneSeenMap(m);
+    try { localStorage.setItem(SEEN_KEY, JSON.stringify(m)); } catch{}
+  }
   function loadReaderSize(){
     try {
       const n = parseInt(localStorage.getItem(READER_SIZE_KEY) || "16", 10);
@@ -1497,14 +1592,32 @@ const Panel = (() => {
   const initialQuery = new URLSearchParams(location.search);
   const initialHash = new URLSearchParams(location.hash.slice(1));
   const initialConvParam = String(initialQuery.get("conv") || tg?.initDataUnsafe?.start_param || "").trim();
-  const apiOrigin = Panel.apiOrigin(initialQuery.get("api") || initialHash.get("api") || "");
+  let apiOrigin = Panel.apiOrigin(initialQuery.get("api") || initialHash.get("api") || "");
   const launch = [initialQuery,initialHash].flatMap(p=>["d","j"].map(mode=>({mode,value:p.get(mode)}))).filter(x=>x.value);
   const cleanAddress = Panel.cleanAddress(location.href);
   try { history.replaceState(null,"",cleanAddress); } catch{}
   for (const params of [initialQuery,initialHash]) params.forEach((v,k)=>{if(v)params.set(k,"");});
   let invalidSnapshot=false;
   let disconnected = false;
-  let streamController = null;
+  let consecutiveLiveFailures = 0;
+  /** @type {number|null} */
+  let lastConvRev = null;
+  let lastConvFetchId = "";
+  let lastConvFetchAt = 0;
+  let sseRunning = false;
+  let streamSuspended = false;
+  /** @type {AbortController|null} */
+  let sseAttemptAc = null;
+  let sseLastActivityAt = 0;
+  /** @type {(() => void)|null} */
+  let sseSleepCancel = null;
+  let sseEverConnected = false;
+  let pollTimer = null;
+  let pollDueAt = 0;
+  let pollConnectedMode = false;
+  let lastPollAt = 0;
+  let tickTimer = null;
+  let speechRec = null;
   let detailEpoch=0;
   let toastTimer;
   let homeFilter="all";
@@ -1536,7 +1649,7 @@ const Panel = (() => {
     readerRawText: "",
     codeBlocks: [],
     msgRawTexts: [],
-    mediaBlobUrls: new Map(),
+    mediaBlobUrls: /** @type {Map<string, {src:string,size:number}>} */ (new Map()),
     deepLinkApplied: false,
     loadedAllConvId: "",
     pendingInitialScroll: false
@@ -1763,37 +1876,79 @@ const Panel = (() => {
     return headers;
   }
 
-  const fetchPolicy = /** @type {RequestInit} */ ({mode: apiOrigin ? "cors" : "same-origin",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store"});
+  function currentFetchPolicy(){
+    return /** @type {RequestInit} */ ({mode: apiOrigin ? "cors" : "same-origin",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store"});
+  }
+  /** @param {{status?:number,headers?:{get?:(k:string)=>string|null}|null}|null|undefined} resp */
+  function isAuthDenialResponse(resp){
+    if (!resp) return false;
+    if (resp.status === 401) return true;
+    if (resp.status !== 403) return false;
+    const ct = (resp.headers && typeof resp.headers.get === "function")
+      ? String(resp.headers.get("content-type") || "").toLowerCase()
+      : "";
+    if (ct.includes("text/html") || ct.includes("text/plain")) return false;
+    return ct.includes("application/json") || ct === "";
+  }
   function updateConnection(){
     const denied=state.authDenied, offline=!navigator.onLine, live=canCallLiveApi();
+    const failTripped = live && !offline && !denied && consecutiveLiveFailures >= 3;
     const message=denied?"Доступ истёк. Откройте панель из бота":offline?"Нет сети. Отправка приостановлена":
-      invalidSnapshot?"Снимок повреждён. Обновите его в боте":live && disconnected?"Мост недоступен. Переподключение…":"";
+      invalidSnapshot?"Снимок повреждён. Обновите его в боте":live && (disconnected || failTripped)?"Мост недоступен. Переподключение…":"";
     el("connection-message").textContent=message;
     el("connection-note").classList.toggle("hidden",!message);
     el("retry").hidden=denied||offline||(!live&&!inTelegram);
+    const reopenBtn = el("btn-reopen-panel");
+    if (reopenBtn) reopenBtn.hidden = !(canCloseTelegramPanel() && (denied || failTripped));
     const pill=el("live-pill");
-    const flag=denied||offline||disconnected||invalidSnapshot?"err":live?state.sseConnected?"ok":"warn":"";
-    const label=denied?"Нет доступа":offline?"Офлайн":disconnected?"Нет связи":invalidSnapshot?"Ошибка":live?state.sseConnected?"Live":"Синхр.":"Снимок";
+    const flag=denied||offline||disconnected||failTripped||invalidSnapshot?"err":live?state.sseConnected?"ok":"warn":"";
+    const label=denied?"Нет доступа":offline?"Офлайн":(disconnected||failTripped)?"Нет связи":invalidSnapshot?"Ошибка":live?state.sseConnected?"Live":"Синхр.":"Снимок";
     pill.innerHTML='<span class="dot sm '+flag+'"></span>'+label;
     updateSendEnabled();
   }
   function denyAccess(){
     state.authDenied=true;
-    streamController?.abort();
+    suspendLive();
     state.sseConnected=false;
     state.data=null;
+    state.activeConvId="";
     state.activeConvDetail=null;
+    state.runningSinceTs=0;
+    lastConvRev=null;
+    lastConvFetchId="";
+    lastConvFetchAt=0;
+    consecutiveLiveFailures=0;
+    drafts.clear();
+    const input = /** @type {HTMLTextAreaElement|null} */ (el("chat-input"));
+    if (input) {
+      input.value = "";
+      input.disabled = true;
+      autoGrowInput();
+    }
     ++viewVersion;
     ++detailEpoch;
+    cancelPendingScroll();
     closeAllDialogs(null);
     hideLiveBanner();
-    clearPendingAttachments();
+    clearAllPendingAttachments();
     revokeAllMediaBlobs();
+    const typingRow = el("live-typing-row");
+    if (typingRow) typingRow.classList.add("hidden");
+    const typingTxt = el("live-typing-text");
+    if (typingTxt) typingTxt.textContent = "";
+    const typingSec = el("live-typing-sec");
+    if (typingSec) typingSec.textContent = "";
     state.codeBlocks=[];state.msgRawTexts=[];state.readerRawText="";
-    for(const id of ["thread-messages","thread-meta-pill","home-recent-box","tasks-list","projects-list-box","ws-body","reader-body","live-banner-title","live-banner-sub","home-status-line","sidebar-proj-pills"]) el(id).replaceChildren();
+    for(const id of ["thread-messages","thread-meta-pill","home-recent-box","tasks-list","projects-list-box","ws-body","reader-body","live-banner-title","live-banner-sub","home-status-line","sidebar-proj-pills"]) {
+      const node = el(id);
+      if (node) { node.replaceChildren(); node.renderKey = ""; }
+    }
+    const msgsEl = el("thread-messages");
+    if (msgsEl) { msgsEl.dataset.convId = ""; msgsEl.dataset.hasDetail = "0"; }
     el("chat-header-title").textContent="Antigravity";
     el("chat-header-sub").textContent="";
     el("compose-dest-pill").textContent="Нет доступа";
+    el("compose-dest-clear").classList.add("hidden");
     updateConnection();
   }
   async function request(path,opts,media=false){
@@ -1803,13 +1958,21 @@ const Panel = (() => {
     const timer=setTimeout(stop,15000);
     ac.signal.addEventListener("abort",stop,{once:true});
     try{
-      const resp=await fetch(apiUrl(path),{...opts,...fetchPolicy,signal:ctrl.signal,headers:buildAuthHeaders(media?{}:{"Content-Type":"application/json"})});
-      if(resp.status===401 || resp.status===403){denyAccess(); throw Error("denied");}
+      const resp=await fetch(apiUrl(path),{...opts,...currentFetchPolicy(),signal:ctrl.signal,headers:buildAuthHeaders(media?{}:{"Content-Type":"application/json"})});
+      if(isAuthDenialResponse(resp)){denyAccess(); throw Error("denied");}
       if(!resp.ok) throw Error("http");
       const data=media?await resp.blob():await resp.json();
       if(state.authDenied || ac.signal.aborted || (!media && (!Panel.record(data)||data.ok===false||data.error))) throw Error("invalid");
+      consecutiveLiveFailures = 0;
       return data;
     }catch{
+      if (!state.authDenied && !ac.signal.aborted && navigator.onLine) {
+        consecutiveLiveFailures++;
+        if (consecutiveLiveFailures >= 3) {
+          disconnected = true;
+          updateConnection();
+        }
+      }
       throw Error(state.authDenied?"Откройте панель из бота":opts?.method==="POST"?"Нет подтверждения. Проверьте результат перед повтором":"Нет ответа от моста");
     }finally{
       clearTimeout(timer);
@@ -1832,31 +1995,81 @@ const Panel = (() => {
     return detail;
   }
 
+  const MEDIA_BYTE_LIMIT = 40 * 1024 * 1024;
+  const MEDIA_ITEM_LIMIT = 32;
+  /** @type {Map<string, {promise:Promise<string>, controller:AbortController}>} */
+  const mediaRequests = new Map();
+  let mediaBytes = 0;
+  function cancelMediaRequests(){
+    for (const req of mediaRequests.values()) {
+      try { req.controller.abort(); } catch{}
+    }
+    mediaRequests.clear();
+  }
+  /**
+   * @param {string} url
+   * @param {AbortSignal} signal
+   * @returns {Promise<string>}
+   */
+  async function fetchMedia(url, signal){
+    const resp = await fetch(apiUrl(url), { ...currentFetchPolicy(), headers: buildAuthHeaders(), signal });
+    if (isAuthDenialResponse(resp)) { denyAccess(); throw Error("Откройте панель из бота"); }
+    if (!resp.ok) throw Error("Media HTTP " + resp.status);
+    const blob = await resp.blob();
+    if (!/^image\/(?:jpeg|png|gif|webp|avif|bmp)$/i.test(blob.type) || blob.size > 15 * 1024 * 1024) throw Error("Недопустимое изображение");
+    if (!blob.size || state.authDenied || signal.aborted || ac.signal.aborted) throw Error("Empty media");
+    consecutiveLiveFailures = 0;
+    const prev = state.mediaBlobUrls.get(url);
+    if (prev) {
+      mediaBytes = Math.max(0, mediaBytes - prev.size);
+      state.mediaBlobUrls.delete(url);
+      try { URL.revokeObjectURL(prev.src); } catch{}
+    }
+    const objUrl = URL.createObjectURL(blob);
+    state.mediaBlobUrls.set(url, { src: objUrl, size: blob.size });
+    mediaBytes += blob.size;
+    while (state.mediaBlobUrls.size > MEDIA_ITEM_LIMIT || (mediaBytes > MEDIA_BYTE_LIMIT && state.mediaBlobUrls.size > 1)) {
+      const oldestKey = state.mediaBlobUrls.keys().next().value;
+      const oldest = state.mediaBlobUrls.get(oldestKey);
+      state.mediaBlobUrls.delete(oldestKey);
+      if (oldest) {
+        mediaBytes = Math.max(0, mediaBytes - oldest.size);
+        try { URL.revokeObjectURL(oldest.src); } catch{}
+      }
+    }
+    return objUrl;
+  }
   async function loadMediaBlobUrl(url){
+    if (state.authDenied || !canCallLiveApi() || !navigator.onLine) throw Error("Нет подключения");
     if (!Panel.media(url)) throw Error("Недопустимый адрес медиа");
     if (state.mediaBlobUrls.has(url)) {
       const cached = state.mediaBlobUrls.get(url);
       state.mediaBlobUrls.delete(url);
       state.mediaBlobUrls.set(url, cached);
-      return cached;
+      return cached.src;
     }
-    const blob = await request(url,{},true);
-    if (!/^image\/(?:jpeg|png|gif|webp|avif|bmp)$/i.test(blob.type) || blob.size>15*1024*1024) throw Error("Недопустимое изображение");
-    if (!blob.size || ac.signal.aborted) throw new Error("Empty media");
-    if (state.mediaBlobUrls.has(url)) return state.mediaBlobUrls.get(url);
-    const objUrl = URL.createObjectURL(blob);
-    state.mediaBlobUrls.set(url, objUrl);
-    while (state.mediaBlobUrls.size > 32) {
-      const oldestKey = state.mediaBlobUrls.keys().next().value;
-      const oldestUrl = state.mediaBlobUrls.get(oldestKey);
-      state.mediaBlobUrls.delete(oldestKey);
-      try { URL.revokeObjectURL(oldestUrl); } catch{}
+    const pending = mediaRequests.get(url);
+    if (pending) return pending.promise;
+    const controller = new AbortController();
+    const onGlobalAbort = () => controller.abort();
+    if (ac.signal.aborted) controller.abort();
+    else ac.signal.addEventListener("abort", onGlobalAbort, { once: true });
+    const timer = setTimeout(() => controller.abort(), 30000);
+    const promise = fetchMedia(url, controller.signal);
+    mediaRequests.set(url, { promise, controller });
+    try {
+      return await promise;
+    } finally {
+      clearTimeout(timer);
+      ac.signal.removeEventListener("abort", onGlobalAbort);
+      if (mediaRequests.get(url)?.controller === controller) mediaRequests.delete(url);
     }
-    return objUrl;
   }
 
   function revokeAllMediaBlobs(){
-    state.mediaBlobUrls.forEach(u => { try { URL.revokeObjectURL(u); } catch{} });
+    cancelMediaRequests();
+    mediaBytes = 0;
+    state.mediaBlobUrls.forEach(entry => { try { URL.revokeObjectURL(entry.src); } catch{} });
     state.mediaBlobUrls.clear();
   }
 
@@ -1886,6 +2099,7 @@ const Panel = (() => {
       stash.push(restore(htmlFrag));
       return "\x00ST" + idx + "\x00";
     };
+    s = s.replace(/``([^\n]+?)``/g, (_, inner) => put('<code class="inline-code">' + inner.trim() + '</code>'));
     s = s.replace(/`([^`\n]+)`/g, (_, inner) => put('<code class="inline-code">' + inner + '</code>'));
     // Markdown links [label](https://...)
     s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s\x00]+)\)/g, (_, lbl, href) =>
@@ -1915,7 +2129,68 @@ const Panel = (() => {
   }
   /** @param {string} line */
   function splitTableRow(line){
-    return String(line || "").trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+    const s = String(line || "").trim();
+    const cells = [];
+    let i = s.startsWith("|") ? 1 : 0;
+    let cur = "";
+    let endedWithDelim = false;
+    while (i < s.length) {
+      const ch = s[i];
+      if (ch === "`") {
+        let tickLen = 1;
+        while (i + tickLen < s.length && s[i + tickLen] === "`") tickLen++;
+        let closeAt = -1;
+        for (let j = i + tickLen; j < s.length; ) {
+          if (s[j] === "`") {
+            let run = 1;
+            while (j + run < s.length && s[j + run] === "`") run++;
+            if (run === tickLen) { closeAt = j; break; }
+            j += run;
+          } else {
+            j++;
+          }
+        }
+        if (closeAt !== -1) {
+          cur += s.slice(i, i + tickLen);
+          for (let k = i + tickLen; k < closeAt; k++) {
+            if (s[k] === "\\" && k + 1 < closeAt && s[k + 1] === "|") {
+              cur += "|";
+              k++;
+            } else {
+              cur += s[k];
+            }
+          }
+          cur += s.slice(closeAt, closeAt + tickLen);
+          i = closeAt + tickLen;
+          endedWithDelim = false;
+          continue;
+        }
+        cur += s.slice(i, i + tickLen);
+        i += tickLen;
+        endedWithDelim = false;
+        continue;
+      }
+      if (ch === "\\" && i + 1 < s.length && s[i + 1] === "|") {
+        cur += "|";
+        i += 2;
+        endedWithDelim = false;
+        continue;
+      }
+      if (ch === "|") {
+        cells.push(cur.trim());
+        cur = "";
+        i++;
+        endedWithDelim = true;
+        continue;
+      }
+      cur += ch;
+      i++;
+      endedWithDelim = false;
+    }
+    if (!endedWithDelim || cur.trim().length > 0) {
+      cells.push(cur.trim());
+    }
+    return cells;
   }
   /** @param {string[]} rawLines */
   function renderNestedList(rawLines){
@@ -2000,14 +2275,15 @@ const Panel = (() => {
     const lines = [];
     let li = 0;
     while (li < rawLines.length) {
-      const fm = rawLines[li].match(/^\s*(`{3,}|~{3,})([a-zA-Z0-9_+#.-]*)[ \t]*$/);
-      if (fm) {
+      const fm = rawLines[li].match(/^\s*(`{3,}|~{3,})[ \t]*(.*)$/);
+      if (fm && (fm[1][0] !== "`" || !fm[2].includes("`"))) {
         const fenceChar = fm[1][0];
         const fenceLen = fm[1].length;
-        const lang = fm[2] || "";
+        const info = fm[2].trim();
+        const lang = info ? info.split(/\s+/)[0] : "";
         const bodyLines = [];
         li++;
-        const closeRe = new RegExp("^\\s*" + fenceChar + "{" + fenceLen + ",}\\s*$");
+        const closeRe = new RegExp("^\\s*" + fenceChar + "{" + fenceLen + ",}[ \\t]*$");
         while (li < rawLines.length && !closeRe.test(rawLines[li])) {
           bodyLines.push(rawLines[li]);
           li++;
@@ -2164,7 +2440,9 @@ const Panel = (() => {
     if (!c) return;
     const k = convKey(c);
     if (!k) return;
-    state.seen[Panel.hash(k)] = convSig(c);
+    const hk = String(Panel.hash(k));
+    delete state.seen[hk];
+    state.seen[hk] = convSig(c);
     saveSeenMap(state.seen);
   }
 
@@ -2298,12 +2576,31 @@ const Panel = (() => {
     });
   }
 
-  // In-memory drafts never cross chat boundaries or leave the WebView.
+  // In-memory drafts & per-chat attachments never cross chat boundaries or leave the WebView.
   const drafts = new Map();
-  /** @type {Array<{localId:string,id:string,name:string,size:number,kind:string,previewUrl:string,status:string}>} */
-  const pendingAttachments = [];
+  /** @typedef {{localId:string,id:string,name:string,size:number,kind:string,previewUrl:string,status:string,file:File|null,controller:AbortController|null,errorMsg:string}} AttachmentItem */
+  /** @type {Map<string, AttachmentItem[]>} */
+  const pendingAttachmentsMap = new Map();
   let attachSeq = 0;
   let viewVersion = 0, submitting = false;
+  /** @param {string} key @param {boolean} [create] @returns {AttachmentItem[]} */
+  function getAttachmentsFor(key, create = false){
+    let list = pendingAttachmentsMap.get(key);
+    if (!list && create) {
+      list = [];
+      pendingAttachmentsMap.set(key, list);
+    }
+    return list || [];
+  }
+  /** @param {boolean} [create] @returns {AttachmentItem[]} */
+  function currentAttachments(create = false){
+    return getAttachmentsFor(draftKey(), create);
+  }
+  /** @param {string} key */
+  function pruneAttachmentBucket(key){
+    const list = pendingAttachmentsMap.get(key);
+    if (list && !list.length) pendingAttachmentsMap.delete(key);
+  }
   /** @param {number} bytes */
   function formatByteSize(bytes){
     const n = Number(bytes) || 0;
@@ -2318,31 +2615,43 @@ const Panel = (() => {
       item.previewUrl = "";
     }
   }
-  function clearPendingAttachments(){
-    while (pendingAttachments.length) revokeAttachPreview(pendingAttachments.pop());
+  function clearAllPendingAttachments(){
+    for (const list of pendingAttachmentsMap.values()) {
+      for (const item of list) {
+        if (item.controller) { try { item.controller.abort(); } catch{} item.controller = null; }
+        revokeAttachPreview(item);
+      }
+    }
+    pendingAttachmentsMap.clear();
     renderAttachStrip();
   }
   function renderAttachStrip(){
     const strip = document.getElementById("attach-strip");
     if (!strip) return;
-    if (!pendingAttachments.length) {
+    const list = currentAttachments();
+    if (!list.length) {
       strip.replaceChildren();
       strip.classList.add("hidden");
       return;
     }
     strip.classList.remove("hidden");
     const fileSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></svg>';
-    strip.innerHTML = pendingAttachments.map(a => {
+    strip.innerHTML = list.map(a => {
       const thumb = a.previewUrl
         ? '<img class="attach-thumb" src="' + esc(a.previewUrl) + '" alt="' + esc(a.name) + '">'
         : '<span class="attach-ico">' + fileSvg + '</span>';
-      const sub = a.status === "uploading" ? "Загрузка…" : formatByteSize(a.size);
-      return '<div class="attach-chip' + (a.status === "uploading" ? " uploading" : "") + '">' +
+      const sub = a.status === "uploading" ? "Загрузка…" : a.status === "error" ? (a.errorMsg || "Ошибка") : formatByteSize(a.size);
+      const cls = a.status === "uploading" ? " uploading" : a.status === "error" ? " error" : "";
+      const retryBtn = a.status === "error"
+        ? '<button type="button" class="attach-retry" data-retry-attach="' + esc(a.localId) + '" title="Повторить загрузку" aria-label="Повторить загрузку">↺</button>'
+        : "";
+      return '<div class="attach-chip' + cls + '">' +
         thumb +
         '<div class="attach-meta">' +
           '<span class="attach-name">' + esc(a.name) + '</span>' +
           '<span class="attach-size">' + esc(sub) + '</span>' +
         '</div>' +
+        retryBtn +
         '<button type="button" class="attach-remove" data-remove-attach="' + esc(a.localId) + '" aria-label="Удалить вложение">✕</button>' +
       '</div>';
     }).join("");
@@ -2355,19 +2664,25 @@ const Panel = (() => {
     if (scrollFrame) { cancelAnimationFrame(scrollFrame); scrollFrame = 0; }
     if (scrollSettleTimer) { clearTimeout(scrollSettleTimer); scrollSettleTimer = null; }
   }
+  function cancelDictation(){
+    if (!speechRec) return;
+    const current = speechRec;
+    speechRec = null;
+    try { current.abort(); } catch{}
+    state.recording = false;
+    el("btn-mic")?.classList.remove("recording");
+  }
   function changeTarget(nextKey){
+    if (state.authDenied) return;
     ++viewVersion;
     ++detailEpoch;
+    lastConvRev = null;
+    lastConvFetchId = "";
+    lastConvFetchAt = 0;
     cancelPendingScroll();
     userTouchedCanvas = false;
     state.pendingInitialScroll = false;
-    if (speechRec) {
-      const current=speechRec;
-      speechRec=null;
-      try {current.abort();}catch{}
-      state.recording=false;
-      el("btn-mic").classList.remove("recording");
-    }
+    cancelDictation();
     state.autoFollowTriageId = "";
     const input = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     if (input.value) drafts.set(draftKey(), input.value);
@@ -2376,6 +2691,7 @@ const Panel = (() => {
     autoGrowInput();
   }
   function startNewChat(projectKey, autoFocus){
+    if (state.authDenied) return;
     const fromThread=!!state.activeConvId;
     changeTarget("new:" + (typeof projectKey === "string" ? projectKey : state.composeProject || ""));
     state.activeConvId = "";
@@ -2491,6 +2807,7 @@ const Panel = (() => {
   }, sig);
 
   async function openConversation(cid, opts){
+    if (state.authDenied) return;
     const conv = findConv(cid);
     const targetId = conv ? convKey(conv) : String(cid || "").trim();
     if (!targetId) return;
@@ -2521,6 +2838,9 @@ const Panel = (() => {
         const detail = await fetchDetail(targetId, state.loadedAllConvId === targetId);
         if (state.activeConvId === targetId && version === viewVersion && ticket===detailEpoch) {
           state.activeConvDetail = detail;
+          lastConvFetchId = targetId;
+          lastConvFetchAt = Date.now();
+          lastConvRev = Number.isSafeInteger(detail?.rev) ? detail.rev : (state.data?.rev ?? null);
           if (detail.status === "running" && !state.runningSinceTs) state.runningSinceTs = Date.now();
           if (detail.status !== "running") state.runningSinceTs = 0;
           markConvSeen(detail);
@@ -2669,11 +2989,13 @@ const Panel = (() => {
     const merged = {...conv, ...det};
     const metaEl = document.getElementById("thread-meta-pill");
     const msgsEl = document.getElementById("thread-messages");
+    const typingRow = document.getElementById("live-typing-row");
     if (!merged.id && !merged.short_id) {
       msgsEl.replaceChildren();
       msgsEl.renderKey = "";
       msgsEl.dataset.convId = "";
       msgsEl.dataset.hasDetail = "0";
+      if (typingRow) typingRow.classList.add("hidden");
       metaEl.textContent = "Загружаем чат…";
       return;
     }
@@ -2685,9 +3007,22 @@ const Panel = (() => {
       (merged.elapsed ? ' · ' + esc(merged.elapsed) : '') +
       (totalTurns > 0 ? ' · ' + totalTurns + ' сообщ.' : '') + '</span>';
 
-    const key = JSON.stringify([state.activeConvId, Boolean(det), merged.status, merged.last_reply, merged.last_user, merged.hint,
+    if (typingRow) {
+      const isRunning = merged.status === "running";
+      typingRow.classList.toggle("hidden", !isRunning);
+      const txtEl = document.getElementById("live-typing-text");
+      const secEl = document.getElementById("live-typing-sec");
+      if (txtEl) txtEl.textContent = (det && det.live_activity) || merged.live_activity || "Агент работает…";
+      if (secEl) {
+        const elapsedSec = state.runningSinceTs ? Math.max(0, Math.floor((Date.now() - state.runningSinceTs) / 1000)) : 0;
+        secEl.textContent = (isRunning && elapsedSec > 0) ? "· " + elapsedSec + "с" : "";
+      }
+    }
+
+    const pendingQuestion = typeof merged.pending_ui_question === "string" ? merged.pending_ui_question.trim() : "";
+    const key = JSON.stringify([state.activeConvId, Boolean(det), merged.status === "waiting", merged.last_reply, merged.last_user, merged.hint,
       merged.user_snippet, merged.reply_snippet, merged.recent_user_turns,
-      merged.turns, merged.total_turns, merged.dispatched_children, merged.live_activity, merged.pending_ui_question]);
+      merged.turns, merged.total_turns, merged.dispatched_children, pendingQuestion]);
     if (msgsEl.renderKey === key) return;
     state.codeBlocks = [];
     state.msgRawTexts = [];
@@ -2696,11 +3031,13 @@ const Panel = (() => {
     if (det && Array.isArray(det.turns) && det.turns.length) {
       det.turns.forEach(t => {
         const atts = Array.isArray(t?.attachments) ? t.attachments : [];
-        if (t && (t.text || t.media?.length || atts.length)) turns.push({
+        const media = Array.isArray(t?.media) ? t.media.filter(m=>m && Panel.media(m.url)) : [];
+        const txt = String(t?.text || "");
+        if (t && (txt.trim() || media.length || atts.length)) turns.push({
           role: t.role === "user" ? "user" : "assistant",
-          text: String(t.text || ""),
+          text: txt,
           created_at: t.created_at || "",
-          media: Array.isArray(t.media) ? t.media.filter(m=>m && Panel.media(m.url)) : [],
+          media,
           attachments: atts
         });
       });
@@ -2732,10 +3069,18 @@ const Panel = (() => {
       html += '</div>';
     }
 
+    const renderPendingQuestionCard = () => pendingQuestion
+      ? '<div class="pending-question-card" id="pending-question-card" role="region" aria-label="Вопрос агента">' +
+          '<div class="pending-question-head">Агент ждёт ответа</div>' +
+          '<div class="pending-question-body prose-assistant">' + renderMarkdown(pendingQuestion, state.codeBlocks) + '</div>' +
+        '</div>'
+      : "";
+    let questionRendered = false;
+
     if (!turns.length) {
       if (canCallLiveApi() && !det) {
         html += '<div class="typing-row"><span class="dot ok pulse"></span>Загружаю полную переписку…</div>';
-      } else {
+      } else if (!pendingQuestion) {
         html += '<div class="empty"><div>Сообщений пока нет</div>' +
           (!canCallLiveApi() ? '<button type="button" class="btn sm" data-show-conv="' + esc(convKey(merged)) + '">Показать полный в TG</button>' : '') +
           '</div>';
@@ -2758,9 +3103,13 @@ const Panel = (() => {
           html += '<div class="bubble-user">' + uInner + '</div>';
           if (timeStr) html += '<div class="msg-time">' + esc(timeStr) + '</div>';
         } else {
-          const msgIdx = state.msgRawTexts.length;
-          state.msgRawTexts.push(t.text);
-          html += '<div class="prose-assistant">' + renderMarkdown(t.text, state.codeBlocks) + '</div>';
+          const hasText = Boolean(t.text.trim());
+          let msgIdx = -1;
+          if (hasText) {
+            msgIdx = state.msgRawTexts.length;
+            state.msgRawTexts.push(t.text);
+            html += '<div class="prose-assistant">' + renderMarkdown(t.text, state.codeBlocks) + '</div>';
+          }
           if (t.media && t.media.length && canCallLiveApi()) {
             html += '<div class="media-grid">';
             t.media.forEach(m => {
@@ -2771,31 +3120,40 @@ const Panel = (() => {
             });
             html += '</div>';
           }
-          html += '<div class="msg-actions">';
-          html += '<button type="button" class="action-chip" data-copy-msg="' + msgIdx + '">Копировать</button>';
-          if (t.text.length > 260) {
-            html += '<button type="button" class="action-chip" data-open-reader="' + msgIdx + '">На весь экран</button>';
+          if (isLastAssistant && pendingQuestion) {
+            html += renderPendingQuestionCard();
+            questionRendered = true;
+          }
+          let actionsHtml = "";
+          if (hasText) {
+            actionsHtml += '<button type="button" class="action-chip" data-copy-msg="' + msgIdx + '">Копировать</button>';
+            if (t.text.length > 260) {
+              actionsHtml += '<button type="button" class="action-chip" data-open-reader="' + msgIdx + '">На весь экран</button>';
+            }
           }
           if (!canCallLiveApi() && isLastAssistant) {
-            html += '<button type="button" class="action-chip" data-show-conv="' + esc(convKey(merged)) + '">Полный в TG</button>';
+            actionsHtml += '<button type="button" class="action-chip" data-show-conv="' + esc(convKey(merged)) + '">Полный в TG</button>';
           }
           if (isLastAssistant && merged.status === "waiting") {
-            html += '<button type="button" class="action-chip primary" data-confirm-reply="Да, подтверждаю, продолжай.">Подтвердить</button>';
-            html += '<button type="button" class="action-chip" data-confirm-reply="Нет, отмена, не выполняй это действие.">Отмена</button>';
+            actionsHtml += '<button type="button" class="action-chip primary" data-confirm-reply="Да, подтверждаю, продолжай.">Подтвердить</button>';
+            actionsHtml += '<button type="button" class="action-chip" data-confirm-reply="Нет, отмена, не выполняй это действие.">Отмена</button>';
           }
-          if (timeStr) html += '<span class="msg-time" style="margin-left:auto">' + esc(timeStr) + '</span>';
-          html += '</div>';
+          if (timeStr) actionsHtml += '<span class="msg-time" style="margin-left:auto">' + esc(timeStr) + '</span>';
+          if (actionsHtml) html += '<div class="msg-actions">' + actionsHtml + '</div>';
         }
         html += '</div>';
       });
     }
 
-    if (merged.status === "running") {
-      const actText = (det && det.live_activity) || "Агент работает…";
-      const elapsedSec = state.runningSinceTs ? Math.max(0, Math.floor((Date.now() - state.runningSinceTs) / 1000)) : 0;
-      html += '<div class="typing-row" id="live-typing-row"><span class="dot ok pulse"></span><span>' + esc(actText) + '</span>' +
-        (elapsedSec > 0 ? '<span class="typing-sub" id="live-typing-sec">· ' + elapsedSec + 'с</span>' : '<span class="typing-sub" id="live-typing-sec"></span>') +
-      '</div>';
+    if (pendingQuestion && !questionRendered) {
+      html += '<div class="msg-row assistant">' + renderPendingQuestionCard();
+      if (merged.status === "waiting") {
+        html += '<div class="msg-actions">' +
+          '<button type="button" class="action-chip primary" data-confirm-reply="Да, подтверждаю, продолжай.">Подтвердить</button>' +
+          '<button type="button" class="action-chip" data-confirm-reply="Нет, отмена, не выполняй это действие.">Отмена</button>' +
+        '</div>';
+      }
+      html += '</div>';
     }
     const prevScrollTop = chatCanvas.scrollTop;
     const wasFullForThisConv = msgsEl.dataset.convId === state.activeConvId && msgsEl.dataset.hasDetail === "1";
@@ -3033,6 +3391,7 @@ const Panel = (() => {
     }
     renderTopHeader();
     renderComposerTarget();
+    renderAttachStrip();
 
     const homeEl = document.getElementById("home-view");
     const threadEl = document.getElementById("thread-view");
@@ -3052,12 +3411,19 @@ const Panel = (() => {
     syncBackButton();
   }
 
-  let refreshInFlight = false, refreshQueued = false;
-  async function refreshState(silent){
+  let refreshInFlight = false, refreshQueued = false, refreshQueuedForceDetail = false;
+  /** @param {boolean} silent @param {{forceDetail?:boolean}} [opts] */
+  async function refreshState(silent, opts = {}){
+    const forceDetail = Boolean(!silent || opts.forceDetail);
     if(ac.signal.aborted || state.authDenied || (canCallLiveApi() && !navigator.onLine))return;
-    if (refreshInFlight) { refreshQueued = true; return; }
+    if (refreshInFlight) {
+      refreshQueued = true;
+      if (forceDetail) refreshQueuedForceDetail = true;
+      return;
+    }
     if (canCallLiveApi()) {
       refreshInFlight = true;
+      lastPollAt = Date.now();
       try {
         const writesAtStart=settingsVersion;
         const nextData = await apiFetch("/api/state");
@@ -3066,7 +3432,7 @@ const Panel = (() => {
         if(writesAtStart!==settingsVersion && state.data)nextData.settings=state.data.settings;
         const hadBaseline = Object.keys(state.seen).length > 0;
         if (!hadBaseline && Array.isArray(nextData.conversations)) {
-          nextData.conversations.forEach(c => {
+          nextData.conversations.slice(0, SEEN_LIMIT).forEach(c => {
             const k = convKey(c);
             if (k) state.seen[Panel.hash(k)] = convSig(c);
           });
@@ -3085,38 +3451,57 @@ const Panel = (() => {
         }
 
         if (state.activeConvId) {
-          const wasNearBottom = isNearBottom();
-          const prevStep = (state.activeConvDetail && state.activeConvDetail.last_reply_step) || 0;
-          const prevTurnsLen = (state.activeConvDetail && Array.isArray(state.activeConvDetail.turns)) ? state.activeConvDetail.turns.length : 0;
-          try {
-            const version = viewVersion,ticket=++detailEpoch;
-            const nextDet = await fetchDetail(state.activeConvId, state.loadedAllConvId === state.activeConvId);
-            if (version !== viewVersion || ticket!==detailEpoch) return;
-            state.activeConvDetail = nextDet;
-            if (nextDet.status === "running" && !state.runningSinceTs) state.runningSinceTs = Date.now();
-            if (nextDet.status !== "running") state.runningSinceTs = 0;
-            markConvSeen(nextDet);
+          const activeConvSummary = findConv(state.activeConvId);
+          const activeStatus = Panel.status((activeConvSummary && activeConvSummary.status) || (state.activeConvDetail && state.activeConvDetail.status));
+          const canSkipDetail = !forceDetail &&
+            Boolean(state.activeConvDetail) &&
+            lastConvFetchId === state.activeConvId &&
+            nextData.rev != null &&
+            lastConvRev != null &&
+            nextData.rev === lastConvRev &&
+            activeStatus !== "running" &&
+            activeStatus !== "waiting" &&
+            (Date.now() - lastConvFetchAt) < 15000;
 
-            // Auto-follow single dispatched target chat if user just sent a triage message from Mini App
-            if (state.autoFollowTriageId && state.autoFollowTriageId === state.activeConvId &&
-                Array.isArray(nextDet.dispatched_children) && nextDet.dispatched_children.length === 1) {
-              const targetChild = nextDet.dispatched_children[0];
-              state.autoFollowTriageId = "";
+          if (canSkipDetail) {
+            render();
+          } else {
+            const wasNearBottom = isNearBottom();
+            const prevStep = (state.activeConvDetail && state.activeConvDetail.last_reply_step) || 0;
+            const prevTurnsLen = (state.activeConvDetail && Array.isArray(state.activeConvDetail.turns)) ? state.activeConvDetail.turns.length : 0;
+            try {
+              const version = viewVersion, ticket = ++detailEpoch;
+              const nextDet = await fetchDetail(state.activeConvId, state.loadedAllConvId === state.activeConvId);
+              if (version !== viewVersion || ticket !== detailEpoch) return;
+              state.activeConvDetail = nextDet;
+              lastConvFetchId = state.activeConvId;
+              lastConvFetchAt = Date.now();
+              lastConvRev = Number.isSafeInteger(nextDet?.rev) ? nextDet.rev : (nextData.rev ?? null);
+              if (nextDet.status === "running" && !state.runningSinceTs) state.runningSinceTs = Date.now();
+              if (nextDet.status !== "running") state.runningSinceTs = 0;
+              markConvSeen(nextDet);
+
+              // Auto-follow single dispatched target chat if user just sent a triage message from Mini App
+              if (state.autoFollowTriageId && state.autoFollowTriageId === state.activeConvId &&
+                  Array.isArray(nextDet.dispatched_children) && nextDet.dispatched_children.length === 1) {
+                const targetChild = nextDet.dispatched_children[0];
+                state.autoFollowTriageId = "";
                 showToast("Передано в «" + (targetChild.title || "чат") + "»");
-              await openConversation(targetChild.id || targetChild.short_id, { forceScroll: true });
-              return;
-            }
+                await openConversation(targetChild.id || targetChild.short_id, { forceScroll: true });
+                return;
+              }
 
-            const newReplyArrived = (nextDet.last_reply_step > prevStep && prevStep > 0) ||
-              (Array.isArray(nextDet.turns) && nextDet.turns.length > prevTurnsLen && prevTurnsLen > 0);
-            render();
-            if (newReplyArrived) {
-              haptic("success");
-              if (wasNearBottom) scrollToLatestMessage(true);
-              else { state.pendingNewReplyInActive = true; updateJumpButton(); }
+              const newReplyArrived = (nextDet.last_reply_step > prevStep && prevStep > 0) ||
+                (Array.isArray(nextDet.turns) && nextDet.turns.length > prevTurnsLen && prevTurnsLen > 0);
+              render();
+              if (newReplyArrived) {
+                haptic("success");
+                if (wasNearBottom) scrollToLatestMessage(true);
+                else { state.pendingNewReplyInActive = true; updateJumpButton(); }
+              }
+            } catch{
+              render();
             }
-          } catch{
-            render();
           }
         } else {
           render();
@@ -3131,8 +3516,10 @@ const Panel = (() => {
       } finally {
         refreshInFlight = false;
         if (refreshQueued && !ac.signal.aborted && !state.authDenied) {
+          const queuedForce = refreshQueuedForceDetail;
           refreshQueued = false;
-          queueMicrotask(() => refreshState(true));
+          refreshQueuedForceDetail = false;
+          queueMicrotask(() => refreshState(true, { forceDetail: queuedForce }));
         }
       }
     }
@@ -3141,7 +3528,7 @@ const Panel = (() => {
     if (snap) {
       state.data = snap;
       if (Object.keys(state.seen).length === 0) {
-        (snap.conversations || []).forEach(c => {
+        (snap.conversations || []).slice(0, SEEN_LIMIT).forEach(c => {
           const k = convKey(c);
           if (k) state.seen[Panel.hash(k)] = convSig(c);
         });
@@ -3177,44 +3564,105 @@ const Panel = (() => {
   }
 
   // ---- Real-Time Server-Sent Events via authenticated fetch ReadableStream ----
-  let sseRunning = false;
+  const SSE_STALE_TIMEOUT_MS = 45000;
+  const SSE_RESUME_IDLE_MS = 25000;
+  const SSE_STABLE_STREAM_MS = 20000;
+  const POLL_CONNECTED_MS = 28000;
+  const POLL_FALLBACK_MS = 3500;
+  const UPLOAD_TIMEOUT_MS = 45000;
+
   function sleepAbortable(ms){
     return new Promise(resolve => {
-      if (ac.signal.aborted) { resolve(); return; }
-      const onAbort = () => { clearTimeout(tm); resolve(); };
-      const tm = setTimeout(() => { ac.signal.removeEventListener("abort", onAbort); resolve(); }, ms);
-      ac.signal.addEventListener("abort", onAbort, { once: true });
+      if (ac.signal.aborted || streamSuspended) { resolve(); return; }
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        clearTimeout(tm);
+        ac.signal.removeEventListener("abort", finish);
+        if (sseSleepCancel === finish) sseSleepCancel = null;
+        resolve();
+      };
+      const tm = setTimeout(finish, ms);
+      ac.signal.addEventListener("abort", finish, { once: true });
+      sseSleepCancel = finish;
     });
   }
+
+  function reconnectLiveStreamIfStale(){
+    if (!canCallLiveApi() || state.authDenied || ac.signal.aborted || streamSuspended || !navigator.onLine) return;
+    if (!sseRunning) {
+      connectLiveStream();
+      return;
+    }
+    if (sseSleepCancel) {
+      sseSleepCancel();
+      return;
+    }
+    if (sseAttemptAc && (!state.sseConnected || (Date.now() - sseLastActivityAt) > SSE_RESUME_IDLE_MS)) {
+      try { sseAttemptAc.abort(); } catch{}
+    }
+  }
+
   async function connectLiveStream(){
-    if (!canCallLiveApi() || sseRunning || !navigator.onLine || state.authDenied) return;
+    if (!canCallLiveApi() || sseRunning || streamSuspended || !navigator.onLine || state.authDenied) return;
     sseRunning = true;
     let retryMs = 1500;
-    while (!ac.signal.aborted && !state.authDenied && navigator.onLine) {
+    while (!ac.signal.aborted && !state.authDenied && !streamSuspended && navigator.onLine) {
       let reader = null;
+      let staleTimer = null;
+      let rotatedOrigin = false;
+      let connectedAt = 0;
+      let receivedChunk = false;
+      const attemptAc = new AbortController();
+      sseAttemptAc = attemptAc;
+      const onGlobalAbort = () => attemptAc.abort();
+      if (ac.signal.aborted) attemptAc.abort();
+      else ac.signal.addEventListener("abort", onGlobalAbort, { once: true });
+
+      const resetStaleWatchdog = () => {
+        sseLastActivityAt = Date.now();
+        if (staleTimer) clearTimeout(staleTimer);
+        staleTimer = setTimeout(() => {
+          if (!attemptAc.signal.aborted) attemptAc.abort();
+        }, SSE_STALE_TIMEOUT_MS);
+      };
+
       try {
-        streamController=new AbortController();
+        resetStaleWatchdog();
         const resp = await fetch(apiUrl("/api/events"), {
-          ...fetchPolicy,
+          ...currentFetchPolicy(),
           headers: buildAuthHeaders({"Accept": "text/event-stream"}),
-          signal: streamController.signal
+          signal: attemptAc.signal
         });
-        if (resp.status === 401 || resp.status === 403) {
+        if (isAuthDenialResponse(resp)) {
           state.sseConnected = false;
           denyAccess();
           break;
         }
+        if (attemptAc.signal.aborted) break;
         if (!resp.ok || !resp.body || !resp.headers.get("content-type")?.includes("text/event-stream")) throw new Error("SSE " + resp.status);
+        connectedAt = Date.now();
+        const isReconnect = sseEverConnected;
+        sseEverConnected = true;
+        resetStaleWatchdog();
         state.sseConnected = true;
+        disconnected = false;
+        consecutiveLiveFailures = 0;
         renderTopHeader();
+        schedulePoll();
+        if (isReconnect) refreshState(true, { forceDetail: true });
 
         reader = resp.body.getReader();
         const decoder = new TextDecoder();
         let buf = "";
-        while (!ac.signal.aborted && !state.authDenied && navigator.onLine) {
+        while (!attemptAc.signal.aborted && !ac.signal.aborted && !state.authDenied && !streamSuspended && navigator.onLine) {
           const { value, done } = await reader.read();
-          if (done) break;
-          retryMs = 1500;
+          if (done || attemptAc.signal.aborted || state.authDenied) break;
+          receivedChunk = true;
+          resetStaleWatchdog();
+          // Require a minimum healthy stream window before resetting backoff.
+          if (Date.now() - connectedAt >= SSE_STABLE_STREAM_MS) retryMs = 1500;
           buf += decoder.decode(value, { stream: true });
           if (buf.length > 524288) {
             buf = buf.slice(-65536);
@@ -3226,7 +3674,20 @@ const Panel = (() => {
             if (!dataLine) continue;
             try {
               const evt = JSON.parse(dataLine.slice(5).trim());
-              if (state.authDenied || ac.signal.aborted) break;
+              if (state.authDenied || ac.signal.aborted || attemptAc.signal.aborted) break;
+              if (evt && evt.type === "api_origin") {
+                const next = Panel.apiOrigin(evt.url);
+                if (!next || next === apiOrigin) continue;
+                apiOrigin = next;
+                rotatedOrigin = true;
+                retryMs = 1500;
+                consecutiveLiveFailures = 0;
+                disconnected = false;
+                updateConnection();
+                attemptAc.abort();
+                refreshState(true, { forceDetail: true });
+                break;
+              }
               if (evt && evt.type === "reply" && evt.conv_id && evt.conv_id !== state.activeConvId) {
                 showLiveBanner(evt.conv_id, evt.title, evt.preview);
               }
@@ -3235,28 +3696,35 @@ const Panel = (() => {
                 state.autoFollowTriageId = "";
                 const ch = evt.children[0];
                 showToast("Передано в «" + (ch.title || "чат") + "»");
-                const version=viewVersion;
-                await refreshState(true);
-                if (version!==viewVersion || state.authDenied) continue;
+                const version = viewVersion;
+                await refreshState(true, { forceDetail: true });
+                if (version !== viewVersion || state.authDenied || attemptAc.signal.aborted) continue;
                 await openConversation(ch.id || ch.short_id, { forceScroll: true });
                 continue;
               }
-              refreshState(true);
+              refreshState(true, { forceDetail: true });
             } catch{}
           }
+          if (rotatedOrigin) break;
         }
       } catch{
-        state.sseConnected = false;
-        renderTopHeader();
+        // Reconnect below unless paused, offline, or access denied.
       } finally {
+        if (receivedChunk && connectedAt > 0 && (Date.now() - connectedAt) >= SSE_STABLE_STREAM_MS) retryMs = 1500;
+        attemptAc.abort();
+        if (staleTimer) { clearTimeout(staleTimer); staleTimer = null; }
+        ac.signal.removeEventListener("abort", onGlobalAbort);
+        if (sseAttemptAc === attemptAc) sseAttemptAc = null;
         state.sseConnected = false;
         renderTopHeader();
+        schedulePoll();
         if (reader) {
           try { await reader.cancel(); } catch{}
         }
       }
-      if (ac.signal.aborted || state.authDenied || !navigator.onLine) break;
-      await sleepAbortable(retryMs);
+      if (ac.signal.aborted || state.authDenied || streamSuspended || !navigator.onLine) break;
+      if (rotatedOrigin) continue;
+      await sleepAbortable(Math.round(retryMs * (0.8 + 0.2 * Math.random())));
       retryMs = Math.min(12000, retryMs * 1.6);
     }
     sseRunning = false;
@@ -3272,13 +3740,18 @@ const Panel = (() => {
   function updateSendEnabled(){
     const el = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     const btn = /** @type {HTMLButtonElement} */ (document.getElementById("btn-send"));
-    const hasReadyAttach = pendingAttachments.some(a => a.status === "ready");
-    const hasUploading = pendingAttachments.some(a => a.status === "uploading");
+    const list = currentAttachments();
+    const hasReadyAttach = list.some(a => a.status === "ready");
+    const hasUploading = list.some(a => a.status === "uploading");
     if (btn && el) btn.disabled = submitting || hasUploading || (!el.value.trim() && !hasReadyAttach) || !navigator.onLine || state.authDenied;
   }
 
-  /** @param {File} file */
-  async function uploadAttachmentFile(file){
+  /**
+   * @param {File} file
+   * @param {AttachmentItem|null} [retryItem]
+   * @param {string} [originKeyOverride]
+   */
+  async function uploadAttachmentFile(file, retryItem = null, originKeyOverride = ""){
     if (!file || state.authDenied) return;
     if (!canCallLiveApi()) {
       showToast("Вложения работают в живом режиме — отправь файл прямо в чат бота");
@@ -3288,7 +3761,9 @@ const Panel = (() => {
       showToast("Нет сети");
       return;
     }
-    if (pendingAttachments.length >= 5) {
+    const originKey = originKeyOverride || draftKey();
+    const bucket = getAttachmentsFor(originKey, true);
+    if (!retryItem && bucket.length >= 5) {
       showToast("Максимум 5 файлов за сообщение");
       return;
     }
@@ -3300,41 +3775,79 @@ const Panel = (() => {
       showToast("Файл больше 15 МБ");
       return;
     }
-    const isImg = Boolean((file.type && file.type.startsWith("image/")) || /\.(?:png|jpe?g|webp|gif|bmp|avif)$/i.test(file.name || ""));
-    const fallbackName = isImg ? ("screenshot-" + new Date().toISOString().slice(11, 19).replace(/:/g, "") + ".png") : "file.bin";
-    const localId = "att_" + (++attachSeq);
-    const previewUrl = (isImg && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") ? URL.createObjectURL(file) : "";
-    const item = { localId, id: "", name: file.name || fallbackName, size: file.size, kind: isImg ? "image" : "file", previewUrl, status: "uploading" };
-    pendingAttachments.push(item);
-    renderAttachStrip();
-    updateSendEnabled();
+    /** @type {AttachmentItem} */
+    let item;
+    if (retryItem) {
+      item = retryItem;
+      if (item.controller) { try { item.controller.abort(); } catch{} item.controller = null; }
+      item.id = "";
+      item.status = "uploading";
+      item.errorMsg = "";
+      item.file = file;
+    } else {
+      const isImg = Boolean((file.type && file.type.startsWith("image/")) || /\.(?:png|jpe?g|webp|gif|bmp|avif|heic|heif)$/i.test(file.name || ""));
+      const fallbackName = isImg ? ("screenshot-" + new Date().toISOString().slice(11, 19).replace(/:/g, "") + ".png") : "file.bin";
+      const localId = "att_" + (++attachSeq);
+      const previewUrl = (isImg && typeof URL !== "undefined" && typeof URL.createObjectURL === "function") ? URL.createObjectURL(file) : "";
+      item = { localId, id: "", name: file.name || fallbackName, size: file.size, kind: isImg ? "image" : "file", previewUrl, status: "uploading", file, controller: null, errorMsg: "" };
+      bucket.push(item);
+    }
+
+    const ctrl = new AbortController();
+    item.controller = ctrl;
+    const onGlobalAbort = () => ctrl.abort();
+    if (ac.signal.aborted) ctrl.abort();
+    else ac.signal.addEventListener("abort", onGlobalAbort, { once: true });
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, UPLOAD_TIMEOUT_MS);
+
+    if (originKey === draftKey()) {
+      renderAttachStrip();
+      updateSendEnabled();
+    }
     try {
       const headers = buildAuthHeaders({
         "Content-Type": file.type || "application/octet-stream",
         "X-Filename": encodeURIComponent(item.name)
       });
-      const resp = await fetch(apiUrl("/api/upload"), { ...fetchPolicy, method: "POST", headers, body: file, signal: ac.signal });
-      if (resp.status === 401 || resp.status === 403) { denyAccess(); throw Error("Откройте панель из бота"); }
+      const resp = await fetch(apiUrl("/api/upload"), { ...currentFetchPolicy(), method: "POST", headers, body: file, signal: ctrl.signal });
+      if (isAuthDenialResponse(resp)) { denyAccess(); throw Error("Откройте панель из бота"); }
       const data = await resp.json().catch(() => null);
       if (state.authDenied) throw Error("Откройте панель из бота");
       if (!resp.ok || !Panel.record(data) || !data.ok || typeof data.id !== "string" || !data.id) {
         throw Error("Не удалось загрузить файл");
       }
-      if (!pendingAttachments.includes(item)) return;
+      if (!getAttachmentsFor(originKey).includes(item)) return;
+      consecutiveLiveFailures = 0;
       item.id = data.id;
       if (typeof data.name === "string" && data.name) item.name = data.name;
       if (typeof data.kind === "string" && data.kind) item.kind = data.kind;
       item.status = "ready";
+      item.errorMsg = "";
+      item.file = null;
       haptic("select");
-      renderAttachStrip();
     } catch(err){
-      const idx = pendingAttachments.indexOf(item);
-      if (idx !== -1) pendingAttachments.splice(idx, 1);
-      revokeAttachPreview(item);
-      renderAttachStrip();
-      if (!ac.signal.aborted) showToast(err instanceof Error ? err.message : "Ошибка загрузки файла");
+      if (state.authDenied || ac.signal.aborted) return;
+      const liveBucket = getAttachmentsFor(originKey);
+      if (!liveBucket.includes(item)) return;
+      if (navigator.onLine) {
+        consecutiveLiveFailures++;
+        if (consecutiveLiveFailures >= 3) {
+          disconnected = true;
+          updateConnection();
+        }
+      }
+      item.status = "error";
+      item.errorMsg = timedOut ? "Таймаут" : "Ошибка";
+      showToast(timedOut ? "Таймаут загрузки файла" : (err instanceof Error ? err.message : "Ошибка загрузки файла"));
     } finally {
-      updateSendEnabled();
+      clearTimeout(timer);
+      ac.signal.removeEventListener("abort", onGlobalAbort);
+      if (item.controller === ctrl) item.controller = null;
+      if (originKey === draftKey()) {
+        renderAttachStrip();
+        updateSendEnabled();
+      }
     }
   }
 
@@ -3346,22 +3859,25 @@ const Panel = (() => {
       showToast("Вложения работают в живом режиме — отправь файл прямо в чат бота");
       return;
     }
-    const freeSlots = Math.max(0, 5 - pendingAttachments.length);
+    const originKey = draftKey();
+    const freeSlots = Math.max(0, 5 - getAttachmentsFor(originKey).length);
     if (!freeSlots) {
       showToast("Максимум 5 файлов за сообщение");
       return;
     }
     if (files.length > freeSlots) showToast("Добавлены первые " + freeSlots + " из " + files.length);
-    files.slice(0, freeSlots).forEach(f => uploadAttachmentFile(f));
+    files.slice(0, freeSlots).forEach(f => uploadAttachmentFile(f, null, originKey));
   }
 
   async function submitComposer(overrideText){
     const input = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
     const prompt = String(overrideText != null ? overrideText : input.value).trim();
-    const attached = overrideText == null ? pendingAttachments.filter(a => a.status === "ready" && a.id) : [];
-    const uploading = overrideText == null && pendingAttachments.some(a => a.status === "uploading");
+    const key = draftKey();
+    const bucket = getAttachmentsFor(key);
+    const attached = overrideText == null ? bucket.filter(a => a.status === "ready" && a.id) : [];
+    const uploading = overrideText == null && bucket.some(a => a.status === "uploading");
     if (uploading || (!prompt && !attached.length) || submitting || state.authDenied) return;
-    const key = draftKey(), original = input.value;
+    const original = input.value;
     /** @type {Record<string,unknown>} */
     let payload;
     if (state.activeConvId) {
@@ -3379,18 +3895,21 @@ const Panel = (() => {
     updateSendEnabled();
     try {
       const res = await sendViaTelegramOrApi(payload);
+      if (state.authDenied) return;
       if (overrideText == null) {
         if (drafts.get(key) === original) drafts.delete(key);
         if (key === draftKey() && input.value === original) { input.value = ""; autoGrowInput(); }
         if (attached.length) {
           const sentIds = new Set(attached.map(a => a.localId));
-          for (let i = pendingAttachments.length - 1; i >= 0; i--) {
-            if (sentIds.has(pendingAttachments[i].localId)) {
-              revokeAttachPreview(pendingAttachments[i]);
-              pendingAttachments.splice(i, 1);
+          const liveBucket = getAttachmentsFor(key);
+          for (let i = liveBucket.length - 1; i >= 0; i--) {
+            if (sentIds.has(liveBucket[i].localId)) {
+              revokeAttachPreview(liveBucket[i]);
+              liveBucket.splice(i, 1);
             }
           }
-          renderAttachStrip();
+          pruneAttachmentBucket(key);
+          if (key === draftKey()) renderAttachStrip();
         }
       }
       showToast("Отправлено");
@@ -3399,7 +3918,7 @@ const Panel = (() => {
           await openConversation(res.conv_id, { forceScroll: true });
           if (payload.action === "triage" && state.activeConvId === res.conv_id) state.autoFollowTriageId = res.conv_id;
         }
-        refreshState(true);
+        refreshState(true, { forceDetail: true });
       }
     } catch(err){
       showToast(err instanceof Error ? err.message : "Ошибка отправки");
@@ -3410,7 +3929,6 @@ const Panel = (() => {
     }
   }
 
-  let speechRec = null;
   function toggleVoiceDictation(){
     const btn = document.getElementById("btn-mic");
     const input = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
@@ -3641,8 +4159,8 @@ const Panel = (() => {
     el("btn-refresh").setAttribute("aria-busy","true");
     try {
       if(canCallLiveApi()){
-        await refreshState(false);
-        connectLiveStream();
+        await refreshState(false, { forceDetail: true });
+        reconnectLiveStreamIfStale();
       } else if(inTelegram) {
         if(field("chat-input").value || drafts.size || state.settingsDirty){
           if(!window.confirm("Обновление закроет панель. Несохранённые черновики будут потеряны. Продолжить?"))return;
@@ -3657,14 +4175,20 @@ const Panel = (() => {
   }
   el("btn-refresh").addEventListener("click",refreshPanel,sig);
   el("retry").addEventListener("click",refreshPanel,sig);
+  el("btn-reopen-panel")?.addEventListener("click",()=>{haptic("select");closeTelegramPanel();},sig);
   window.addEventListener("offline",()=>{
-    streamController?.abort();
+    if (sseAttemptAc) sseAttemptAc.abort();
+    if (sseSleepCancel) sseSleepCancel();
     state.sseConnected=false;
+    schedulePoll();
     updateConnection();
   },sig);
   window.addEventListener("online",()=>{
     updateConnection();
-    if(canCallLiveApi()&&!state.authDenied){refreshState(true);connectLiveStream();}
+    if(canCallLiveApi() && !state.authDenied && document.visibilityState !== "hidden"){
+      resumeLive();
+      refreshState(true, { forceDetail: true });
+    }
   },sig);
   el("btn-theme").addEventListener("click",()=>{
     local.theme=state.theme==="dark"?"light":"dark";
@@ -3757,8 +4281,8 @@ const Panel = (() => {
 
   const chatInput = /** @type {HTMLTextAreaElement} */ (document.getElementById("chat-input"));
   chatInput.addEventListener("input", autoGrowInput, sig);
-  chatInput.addEventListener("focus", () => { setTimeout(syncViewportHeight, 120); }, sig);
-  chatInput.addEventListener("blur", () => { setTimeout(syncViewportHeight, 120); }, sig);
+  chatInput.addEventListener("focus", () => { setTimeout(() => { if (!ac.signal.aborted) syncViewportHeight(); }, 120); }, sig);
+  chatInput.addEventListener("blur", () => { setTimeout(() => { if (!ac.signal.aborted) syncViewportHeight(); }, 120); }, sig);
   chatInput.addEventListener("keydown", e => {
     const isTouch = ("ontouchstart" in window) || (navigator.maxTouchPoints > 0);
     if ((e.code === "Enter" || e.code === "NumpadEnter" || (!e.code && e.key==="Enter")) && !e.repeat && !e.isComposing && e.keyCode !== 229 && !e.shiftKey && (!isTouch || e.ctrlKey || e.metaKey)) {
@@ -3794,13 +4318,30 @@ const Panel = (() => {
     const removeAttBtn = closest(e,"[data-remove-attach]");
     if (removeAttBtn) {
       const lid = removeAttBtn.dataset.removeAttach;
-      const idx = pendingAttachments.findIndex(a => a.localId === lid);
+      const key = draftKey();
+      const list = getAttachmentsFor(key);
+      const idx = list.findIndex(a => a.localId === lid);
       if (idx !== -1) {
-        revokeAttachPreview(pendingAttachments[idx]);
-        pendingAttachments.splice(idx, 1);
+        const removed = list[idx];
+        list.splice(idx, 1);
+        if (removed.controller) { try { removed.controller.abort(); } catch{} removed.controller = null; }
+        revokeAttachPreview(removed);
+        pruneAttachmentBucket(key);
         renderAttachStrip();
         updateSendEnabled();
         haptic("select");
+      }
+      return;
+    }
+
+    const retryAttBtn = closest(e,"[data-retry-attach]");
+    if (retryAttBtn) {
+      const lid = retryAttBtn.dataset.retryAttach;
+      const key = draftKey();
+      const item = getAttachmentsFor(key).find(a => a.localId === lid);
+      if (item && item.status === "error" && item.file) {
+        haptic("select");
+        uploadAttachmentFile(item.file, item, key);
       }
       return;
     }
@@ -3822,6 +4363,9 @@ const Panel = (() => {
         if (state.activeConvId === targetId && version === viewVersion && ticket === detailEpoch) {
           state.loadedAllConvId = targetId;
           state.activeConvDetail = detail;
+          lastConvFetchId = targetId;
+          lastConvFetchAt = Date.now();
+          lastConvRev = Number.isSafeInteger(detail?.rev) ? detail.rev : (state.data?.rev ?? null);
           renderChatThread();
           const delta = chatCanvas.scrollHeight - prevHeight;
           if (delta > 0) chatCanvas.scrollTop = prevTop + delta;
@@ -4162,14 +4706,47 @@ const Panel = (() => {
     }
   },sig);
 
-  // Live working elapsed ticker + safety fallback poll (SSE handles instant push)
-  let pollTimer = null;
-  let tickTimer = null;
-  if (canCallLiveApi()) {
-    connectLiveStream();
-    pollTimer = setInterval(() => {
-      if (document.visibilityState === "visible" && !state.authDenied) refreshState(true);
-    }, 3500);
+  // Live working elapsed ticker + adaptive safety poll (28s when SSE connected, 3.5s fallback)
+  function schedulePoll(){
+    if (!canCallLiveApi() || ac.signal.aborted || state.authDenied || streamSuspended || !navigator.onLine) {
+      if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; pollDueAt = 0; }
+      return;
+    }
+    const connected = Boolean(state.sseConnected);
+    const intervalMs = connected ? POLL_CONNECTED_MS : POLL_FALLBACK_MS;
+    const nowMs = Date.now();
+    const baseMs = lastPollAt > 0 ? lastPollAt : nowMs;
+    const targetDueAt = Math.max(nowMs + 50, baseMs + intervalMs);
+    if (pollTimer && pollConnectedMode === connected && pollDueAt > 0 && pollDueAt <= targetDueAt) {
+      return;
+    }
+    if (pollTimer) { clearTimeout(pollTimer); pollTimer = null; }
+    pollConnectedMode = connected;
+    pollDueAt = targetDueAt;
+    const delayMs = Math.max(50, targetDueAt - nowMs);
+    pollTimer = setTimeout(() => {
+      pollTimer = null;
+      pollDueAt = 0;
+      lastPollAt = Date.now();
+      if (ac.signal.aborted || state.authDenied || streamSuspended) return;
+      if (document.visibilityState === "visible" && navigator.onLine) refreshState(true);
+      schedulePoll();
+    }, delayMs);
+  }
+  function suspendLive(){
+    streamSuspended = true;
+    if (sseAttemptAc) sseAttemptAc.abort();
+    if (sseSleepCancel) sseSleepCancel();
+    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+    schedulePoll();
+    cancelDictation();
+  }
+  function resumeLive(){
+    if (ac.signal.aborted || state.authDenied || !canCallLiveApi() || !navigator.onLine) return;
+    streamSuspended = false;
+    reconnectLiveStreamIfStale();
+    schedulePoll();
+    if (tickTimer) return;
     tickTimer = setInterval(() => {
       const secEl = document.getElementById("live-typing-sec");
       if (secEl && state.runningSinceTs > 0) {
@@ -4178,22 +4755,33 @@ const Panel = (() => {
       }
     }, 1000);
   }
+  if (canCallLiveApi()) {
+    if (document.visibilityState === "hidden") suspendLive();
+    else resumeLive();
+  }
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && canCallLiveApi()) refreshState(true);
+    if (document.visibilityState === "hidden") {
+      if (canCallLiveApi()) suspendLive();
+    } else if (canCallLiveApi() && !state.authDenied) {
+      resumeLive();
+      refreshState(true, { forceDetail: true });
+    }
   }, sig);
 
   window.addEventListener("pageshow", e => {
-    if (e.persisted && canCallLiveApi()) { connectLiveStream(); refreshState(true); }
+    if (e.persisted && document.visibilityState !== "hidden" && canCallLiveApi() && !state.authDenied) {
+      resumeLive();
+      refreshState(true, { forceDetail: true });
+    }
   }, sig);
   window.addEventListener("pagehide", e => {
+    suspendLive();
     if (e.persisted) return;
-    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
-    if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
     clearTimeout(toastTimer);
     clearTimeout(bannerTimer);
     cancelPendingScroll();
-    streamController?.abort();
-    clearPendingAttachments();
+    if (vvScrollRaf) { cancelAnimationFrame(vvScrollRaf); vvScrollRaf = 0; }
+    clearAllPendingAttachments();
     revokeAllMediaBlobs();
     ac.abort();
   });

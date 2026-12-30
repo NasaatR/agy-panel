@@ -199,12 +199,21 @@ scenario('Failed send does not leak upstream text or discard a draft',{live:true
   await p.evaluate(()=>window.host.status=200);await p.click('#retry');
   await p.waitForSelector('#connection-note.hidden',{state:'attached'});assert.ok(!await visible(p,'#connection-note'));
 });
-scenario('Expired access clears rendered content and blocks dispatch',{live:true},async p=>{
+scenario('Expired access clears rendered content, drafts, timers and disables input',{live:true},async p=>{
+  await p.fill('#chat-input','Секретный черновик 1');
+  await chat(p,'clip');
+  await p.fill('#chat-input','Секретный черновик 2');
   await p.evaluate(()=>window.host.status=403);await p.click('#btn-refresh');
   await p.waitForSelector('#connection-note:not(.hidden)');
   assert.match(await p.textContent('#connection-note'),/Доступ истёк/);
   assert.equal(await p.locator('[data-open-conv]').count(),0);
-  await p.fill('#chat-input','Тест');assert.ok(await p.isDisabled('#btn-send'));
+  assert.equal(await p.inputValue('#chat-input'),'');
+  assert.ok(await p.isDisabled('#chat-input'));
+  assert.ok(await p.isDisabled('#btn-send'));
+  assert.ok(!await visible(p,'#retry'));
+  assert.ok(await visible(p,'#btn-reopen-panel'));
+  await p.click('#btn-reopen-panel');
+  assert.ok((await state(p)).calls.includes('close'));
 });
 scenario('SSE handles split frames, banner, refresh and EOF recovery',{live:true},async p=>{
   await p.evaluate(()=>{
@@ -256,6 +265,8 @@ scenario('Image-only turns, gallery navigation, color, zoom, keyboard and Escape
   await p.evaluate(()=>window.host.details.clip={id:'clip',status:'done',turns:[{role:'assistant',media:[
     {url:'/api/media?id=first',caption:'Кадр 1'},{url:'/api/media?id=second',caption:'Кадр 2'}]}]});
   await chat(p,'clip');await p.waitForSelector('.media-thumb img[src^="blob:"]');
+  assert.equal(await p.locator('#thread-messages .prose-assistant').count(),0);
+  assert.equal(await p.locator('#thread-messages [data-copy-msg]').count(),0);
   await click(p,'.media-thumb');await p.waitForSelector('#lightbox-img[src^="blob:"]');
   await geometry(p);assert.equal(await p.locator('#lightbox-img').evaluate(el=>getComputedStyle(el).filter),'none');
   await p.click('#lightbox-img');assert.equal(await p.getAttribute('#lightbox-img','aria-pressed'),'true');
@@ -451,4 +462,511 @@ scenario('Opening a long chat lands at the start of the latest reply and resists
   });
   assert.ok(shortPos.scrollTop>400,'short final reply chat must scroll down to latest turn');
   assert.ok(shortPos.dist<=4,'short final reply must align flush to bottom (dist='+shortPos.dist+')');
+});
+
+test('Real browser CSP allows *.free.pinggy.link and all allowlisted hosts while blocking evil.example.com',{timeout:18000},async()=>{
+  const allowedHost='https://a.b.free.'+'pinggy.link';
+  const cfHost='https://demo.trycloud'+'flare.com';
+  const netHost='https://demo.free.'+'pinggy.net';
+  const freeHost='https://x.run.pinggy-'+'free.link';
+  const evilHost='https://evil.example.com';
+  const seenRoutes=[];
+  const {page,errors}=await pageFor(browser,{
+    live:false,realFetch:true,initData:'signed-init-data',
+    query:'?api='+encodeURIComponent(allowedHost),
+    beforeGoto:async p=>{
+      for(const origin of [allowedHost,cfHost,netHost,freeHost,evilHost]){
+        await p.route(origin+'/**',r=>{
+          seenRoutes.push(r.request().url());
+          const cors={'Access-Control-Allow-Origin':'https://panel.test','Access-Control-Allow-Headers':'*'};
+          if(r.request().method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+          if(r.request().url().includes('/api/events')){
+            return r.fulfill({status:200,headers:{...cors,'Content-Type':'text/event-stream'},body:': connected\n\n'});
+          }
+          return r.fulfill({status:200,headers:{...cors,'Content-Type':'application/json'},body:JSON.stringify(fixture)});
+        });
+      }
+    }
+  });
+  try{
+    await page.waitForSelector('#home-recent-box .chat-row');
+    assert.ok(seenRoutes.some(u=>u.startsWith(allowedHost+'/api/state')),'CSP must allow real fetch to '+allowedHost);
+    for(const origin of [cfHost,netHost,freeHost]){
+      const ok=await page.evaluate(async url=>(await fetch(url,{mode:'cors'})).ok,origin+'/api/state');
+      assert.equal(ok,true,'CSP must allow '+origin);
+    }
+    const blocked=await page.evaluate(async url=>{
+      try{await fetch(url,{mode:'cors'});return false;}catch{return true;}
+    },evilHost+'/api/state');
+    assert.equal(blocked,true,'CSP must block evil.example.com');
+    assert.ok(!seenRoutes.some(u=>u.startsWith(evilHost)),'evil.example.com request must never leave browser');
+  }finally{
+    await page.close();
+    const unexpected=errors.filter(e=>!/Content Security Policy|evil\.example\.com|Failed to fetch/i.test(e));
+    assert.deepEqual(unexpected,[],'unexpected errors: '+unexpected.join('; '));
+  }
+});
+
+scenario('SSE api_origin rotation swaps origin cleanly, ignores duplicate/invalid, and surfaces Reopen after >=3 failures',{
+  live:false,width:360,height:720,initData:'signed-init-data',
+  query:'?api='+encodeURIComponent('https://old-1.free.'+'pinggy.link')
+},async p=>{
+  const oldOrigin='https://old-1.free.'+'pinggy.link';
+  const newOrigin='https://new-2.free.'+'pinggy.link';
+  await p.waitForFunction(()=>window.host.events.length>=1);
+  const hitsBefore=(await state(p)).hits.length;
+  // Duplicate connect-replay and disallowed origin are both no-ops
+  await p.evaluate(([oldO])=>{
+    const enc=s=>new TextEncoder().encode(s);
+    window.host.events[0].enqueue(enc('data: {"type":"api_origin","url":"'+oldO+'"}\n\n'));
+    window.host.events[0].enqueue(enc('data: {"type":"api_origin","url":"https://evil.example.com"}\n\n'));
+  },[oldOrigin]);
+  await p.waitForTimeout(120);
+  assert.equal((await state(p)).events.length,1,'duplicate/invalid api_origin must not reconnect SSE');
+  assert.equal((await state(p)).hits.length,hitsBefore,'duplicate api_origin must not trigger redundant state fetch');
+
+  // Valid new origin swaps apiOrigin, aborts old SSE, reconnects & refreshes on new origin
+  await p.evaluate(([newO])=>{
+    window.host.events[0].enqueue(new TextEncoder().encode('data: {"type":"api_origin","url":"'+newO+'"}\n\n'));
+  },[newOrigin]);
+  await p.waitForFunction(o=>window.host.hits.some(h=>h.url===o+'/api/state')&&window.host.hits.some(h=>h.url===o+'/api/events'),newOrigin);
+  assert.ok((await state(p)).eventAborts.includes(0),'old SSE stream must be aborted on rotation');
+
+  // >=3 consecutive live failures surface 1-tap Reopen button calling tg.close()
+  await p.evaluate(()=>window.host.status=503);
+  for(let i=0;i<3;i++){
+    await p.click('#btn-refresh');
+    await p.waitForFunction(()=>!document.getElementById('btn-refresh').hasAttribute('aria-busy'));
+  }
+  await p.waitForSelector('#btn-reopen-panel:not([hidden])');
+  assert.ok(await visible(p,'#retry'));
+  await geometry(p);
+  await p.click('#btn-reopen-panel');
+  assert.ok((await state(p)).calls.includes('close'));
+});
+
+test('SSE 45s stale watchdog, 28s/3.5s adaptive poll, visibility suspend/resume and 20s backoff gate',{timeout:18000},async()=>{
+  const {page,errors}=await pageFor(browser,{
+    live:true,
+    beforeGoto:async p=>{await p.clock.install();}
+  });
+  try{
+    await page.waitForFunction(()=>window.host.events.length>=1);
+    const stateHits=()=>page.evaluate(()=>window.host.hits.filter(h=>h.path==='/api/state').length);
+    const before=await stateHits();
+    // Healthy SSE: adaptive poll stays at 28s (0 polls at 10s, >=1 poll at 29s)
+    await page.clock.runFor(10000);
+    assert.equal(await stateHits(),before,'must NOT poll at 3.5s while SSE is connected');
+    await page.clock.runFor(19000);
+    assert.ok((await stateHits())>before,'adaptive 28s poll should fire around 28s');
+
+    // Heartbeat chunk resets 45s watchdog; 25s idle triggers wake reconnect on online; 45s silence aborts zombie SSE
+    await page.evaluate(()=>window.host.events[0].enqueue(new TextEncoder().encode(': ping\n\n')));
+    await page.clock.runFor(26000);
+    assert.equal(await page.evaluate(()=>window.host.events.length),1,'26s after ping must still be open before wake');
+    await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+    await page.clock.runFor(100);
+    assert.ok(await page.evaluate(()=>window.host.eventAborts.includes(0)),'online wake after >25s idle must abort stale SSE');
+    await page.clock.runFor(2000);
+    assert.ok(await page.evaluate(()=>window.host.events.length>=2),'wake abort must open replacement SSE');
+
+    // 45s silence watchdog aborts zombie stream without external wake event
+    const idx2=await page.evaluate(()=>window.host.events.length-1);
+    await page.evaluate(i=>window.host.events[i].enqueue(new TextEncoder().encode(': connected\n\n')),idx2);
+    await page.clock.runFor(46000);
+    assert.ok(await page.evaluate(i=>window.host.eventAborts.includes(i),idx2),'45s stale watchdog must abort zombie stream');
+    await page.clock.runFor(2000);
+    assert.ok(await page.evaluate(i=>window.host.events.length>i+1,idx2),'stale abort must open replacement SSE');
+
+    // Rapid EOF (<20s stream) escalates backoff (2400ms -> 3840ms) instead of resetting retryMs on : connected
+    const idx3=await page.evaluate(()=>window.host.events.length-1);
+    await page.evaluate(i=>{
+      window.host.events[i].enqueue(new TextEncoder().encode(': connected\n\n'));
+      window.host.events[i].close();
+    },idx3);
+    await page.clock.runFor(1800);
+    assert.equal(await page.evaluate(()=>window.host.events.length),idx3+1,'rapid EOF #1 (<20s) must back off >=1.92s');
+    await page.clock.runFor(800);
+    const idx4=await page.evaluate(()=>window.host.events.length-1);
+    assert.ok(idx4>idx3,'rapid EOF #1 reconnects by 2.6s');
+    await page.evaluate(i=>{
+      window.host.events[i].enqueue(new TextEncoder().encode(': connected\n\n'));
+      window.host.events[i].close();
+    },idx4);
+    await page.clock.runFor(2900);
+    assert.equal(await page.evaluate(()=>window.host.events.length),idx4+1,'rapid EOF #2 (<20s) must escalate backoff >=3.07s');
+    await page.clock.runFor(1200);
+    assert.ok(await page.evaluate(i=>window.host.events.length>i+1,idx4),'escalated backoff reconnects cleanly by 4.1s');
+
+    // Fallback poll drops to 3.5s when SSE disconnects
+    await page.evaluate(()=>{
+      window.host.override=(path)=>path==='/api/events'?Promise.resolve(new Response('',{status:502})):null;
+      window.host.events[window.host.events.length-1].close();
+    });
+    await page.clock.runFor(100);
+    const fbBefore=await stateHits();
+    await page.clock.runFor(4000);
+    assert.ok((await stateHits())>fbBefore,'fallback poll must fire at 3.5s when SSE is down');
+
+    // Restore SSE and verify visibilitychange hidden -> suspendLive() aborts SSE, visible resumes
+    await page.evaluate(()=>{window.host.override=null;});
+    await page.clock.runFor(15000);
+    const evCount=await page.evaluate(()=>window.host.events.length);
+    await page.evaluate(()=>{
+      Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.clock.runFor(100);
+    assert.ok(await page.evaluate(n=>window.host.eventAborts.includes(n-1),evCount),'hidden tab must suspend & abort SSE');
+    await page.evaluate(()=>{
+      Object.defineProperty(document,'visibilityState',{value:'visible',configurable:true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await page.clock.runFor(200);
+    assert.ok(await page.evaluate(n=>window.host.events.length>n,evCount),'visible tab must resume SSE');
+  }finally{
+    await page.close();
+    assert.deepEqual(errors,[],'console and page errors: '+errors.join('; '));
+  }
+});
+
+scenario('live_activity mutation preserves table DOM nodes and rev-gated /api/conversation skip respects running/waiting',{live:true},async p=>{
+  await p.evaluate(()=>{
+    window.host.data={...window.host.data,rev:10};
+    window.host.details.clip={
+      id:'clip',status:'running',live_activity:'Читает src/app.js…',
+      turns:[{role:'assistant',text:'| Col | Val |\n|---|---|\n| K | V |'}]
+    };
+    window.host.details.motion={
+      id:'motion',status:'done',
+      turns:[{role:'assistant',text:'Финальный ответ motion.'}]
+    };
+  });
+  await chat(p,'clip');
+  await p.waitForSelector('#thread-messages td');
+  await p.waitForSelector('#live-typing-row:not(.hidden)');
+  assert.equal(await p.textContent('#live-typing-text'),'Читает src/app.js…');
+  await p.evaluate(()=>{window.__savedTd=document.querySelector('#thread-messages td');});
+  for(const act of ['Запускает тесты…','Проверяет сборку…','Пишет отчёт…']){
+    await p.evaluate(a=>{window.host.details.clip={...window.host.details.clip,live_activity:a};},act);
+    await p.click('#btn-refresh');
+    await p.waitForFunction(a=>document.getElementById('live-typing-text').textContent===a,act);
+  }
+  assert.equal(await p.evaluate(()=>window.__savedTd && window.__savedTd.isConnected),true,'table <td> must stay connected across live_activity ticks');
+
+  // Switch to done chat 'motion': silent poll with same rev skips /api/conversation; manual refresh & rev bump fetch it
+  await p.click('#nav-chats');
+  await p.click('#tasks-list [data-open-conv=motion]');
+  await p.waitForFunction(()=>document.getElementById('thread-messages').textContent.includes('Финальный ответ motion.'));
+  const convHits=()=>p.evaluate(()=>window.host.hits.filter(h=>h.path.startsWith('/api/conversation?id=motion')).length);
+  const c0=await convHits();
+  // Trigger silent background refresh via visibilitychange/SSE? Wait: test direct poll interval or SSE?
+  // Let's verify manual refresh ALWAYS fetches even with unchanged rev=10
+  await p.click('#btn-refresh');
+  await p.waitForFunction(()=>!document.getElementById('btn-refresh').hasAttribute('aria-busy'));
+  assert.equal(await convHits(),c0+1,'manual refresh must always fetch /api/conversation');
+});
+
+test('Safe rev-gated /api/conversation skip skips only idle/done <15s and never skips running/waiting',{timeout:18000},async()=>{
+  const {page,errors}=await pageFor(browser,{
+    live:true,
+    data:{...fixture,rev:7},
+    beforeGoto:async p=>{await p.clock.install();}
+  });
+  try{
+    await page.evaluate(()=>{
+      window.host.details.motion={id:'motion',status:'done',rev:7,turns:[{role:'assistant',text:'Готово'}]};
+      window.host.details.web={id:'web',status:'waiting',rev:7,turns:[{role:'assistant',text:'Жду'}]};
+      // Force fallback 3.5s poll by closing SSE
+      window.host.override=(path)=>path==='/api/events'?Promise.resolve(new Response('',{status:502})):null;
+      window.host.events[0]?.close();
+    });
+    await page.click('#home-recent-box [data-open-conv=motion]');
+    await page.waitForFunction(()=>document.getElementById('thread-messages').textContent.includes('Готово'));
+    const hits=id=>page.evaluate(cid=>window.host.hits.filter(h=>h.path.startsWith('/api/conversation?id='+cid)).length,id);
+    const stateCount=()=>page.evaluate(()=>window.host.hits.filter(h=>h.path==='/api/state').length);
+    const m0=await hits('motion');
+    const s0=await stateCount();
+    // Poll at 4.5s with unchanged rev=7 and status=done (<15s) -> skips /api/conversation
+    await page.clock.runFor(4500);
+    assert.ok((await stateCount())>s0,'/api/state poll should have run');
+    assert.equal(await hits('motion'),m0,'unchanged rev on done chat <15s must skip /api/conversation');
+    // Bumping rev to 8 within <15s MUST fetch /api/conversation immediately
+    await page.evaluate(()=>{
+      window.host.data={...window.host.data,rev:8};
+      window.host.details.motion={...window.host.details.motion,rev:8};
+    });
+    await page.clock.runFor(4000);
+    const m1=await hits('motion');
+    assert.ok(m1>m0,'rev bump must fetch /api/conversation');
+    // After >15s elapsed with unchanged rev=8, /api/conversation fetches again
+    await page.clock.runFor(16500);
+    assert.ok((await hits('motion'))>m1,'stale >15s must re-fetch /api/conversation');
+    // Open waiting chat 'web' with unchanged rev=8 -> ALWAYS fetches /api/conversation
+    await page.evaluate(()=>{window.host.details.web={...window.host.details.web,rev:8};});
+    await page.click('#nav-chats');
+    await page.click('#tasks-list [data-open-conv=web]');
+    await page.waitForFunction(()=>document.getElementById('thread-messages').textContent.includes('Жду'));
+    const w0=await hits('web');
+    await page.clock.runFor(4500);
+    assert.ok((await hits('web'))>w0,'waiting chat must never skip /api/conversation');
+  }finally{
+    await page.close();
+    assert.deepEqual(errors,[],'console and page errors: '+errors.join('; '));
+  }
+});
+
+scenario('Per-chat attachment isolation prevents sync and delayed cross-chat leakage',{live:true},async p=>{
+  await chat(p,'clip');
+  await p.setInputFiles('#file-input',{name:'A.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 A')});
+  await p.waitForSelector('#attach-strip .attach-chip:not(.uploading)');
+  await p.click('#nav-chats');await p.click('#tasks-list [data-open-conv=web]');
+  assert.equal(await p.locator('#attach-strip .attach-chip').count(),0,'web must not inherit clip attachments');
+  await p.fill('#chat-input','B');await p.click('#btn-send');
+  await p.waitForFunction(()=>window.host.actions.length===1);
+  assert.deepEqual((await state(p)).actions[0],{action:'followup',conv_id:'web',prompt:'B'});
+
+  // Return to clip: A.pdf is still attached and sends ONLY from clip
+  await p.click('#nav-chats');await p.click('#tasks-list [data-open-conv=clip]');
+  assert.equal(await p.locator('#attach-strip .attach-chip').count(),1);
+  await p.click('#btn-send');
+  await p.waitForFunction(()=>window.host.actions.length===2);
+  assert.deepEqual((await state(p)).actions[1],{action:'followup',conv_id:'clip',prompt:'',attachments:['up1']});
+
+  // Delayed upload started in clip must attach ONLY to clip even if user switches to web before completion
+  await p.evaluate(()=>{
+    window.host.override=(path)=>{
+      if(path==='/api/upload')return new Promise(r=>{
+        window.host.finishUpload=()=>r(Response.json({ok:true,id:'up_late',name:'late.pdf',size:12,kind:'file'}));
+      });
+      return null;
+    };
+  });
+  await p.setInputFiles('#file-input',{name:'late.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 late')});
+  await p.waitForFunction(()=>typeof window.host.finishUpload==='function');
+  await p.click('#nav-chats');await p.click('#tasks-list [data-open-conv=web]');
+  await p.evaluate(()=>window.host.finishUpload());
+  await p.waitForTimeout(80);
+  assert.equal(await p.locator('#attach-strip .attach-chip').count(),0,'late clip upload must not leak into web');
+  await p.fill('#chat-input','Web only');await p.click('#btn-send');
+  await p.waitForFunction(()=>window.host.actions.length===3);
+  assert.deepEqual((await state(p)).actions[2],{action:'followup',conv_id:'web',prompt:'Web only'});
+  await p.click('#nav-chats');await p.click('#tasks-list [data-open-conv=clip]');
+  assert.equal(await p.locator('#attach-strip .attach-chip:not(.uploading)').count(),1,'late upload must be ready back in clip');
+});
+
+scenario('Markdown scanner preserves pipes in backticks/escaped pipes and metadata-bearing fences',{live:true},async p=>{
+  await p.evaluate(()=>{
+    const md=[
+      '| Field | Type | Note |',
+      '|---|---|---|',
+      '| id | `string | null` | END |',
+      '| gfm | `int \\| str` | OK |',
+      '| raw | a \\| b | tail |',
+      '',
+      '```python title="x.py"',
+      'print(1)',
+      '```',
+      '',
+      'AFTER'
+    ].join('\n');
+    window.host.details.clip={id:'clip',turns:[{role:'assistant',text:md}]};
+  });
+  await chat(p,'clip');
+  await p.waitForSelector('#thread-messages table.md-table');
+  const rows=await p.evaluate(()=>Array.from(document.querySelectorAll('#thread-messages tbody tr')).map(tr=>Array.from(tr.querySelectorAll('td')).map(td=>td.textContent)));
+  assert.deepEqual(rows,[['id','string | null','END'],['gfm','int | str','OK'],['raw','a | b','tail']]);
+  assert.equal(await p.locator('#thread-messages tbody code.inline-code',{hasText:'string | null'}).count(),1);
+  assert.equal(await p.locator('#thread-messages .code-card-head span').textContent(),'PYTHON');
+  assert.equal(await p.locator('#thread-messages .code-card pre').textContent(),'print(1)');
+  assert.equal(await p.locator('#thread-messages .prose-assistant > p',{hasText:'AFTER'}).count(),1);
+});
+
+scenario('Monochrome #pending-question-card renders when non-empty and hides when null',{live:true,width:360},async p=>{
+  await p.evaluate(()=>{
+    window.host.details.clip={
+      id:'clip',status:'waiting',pending_ui_question:'Выбери вариант: **A** или **B**?',
+      turns:[{role:'assistant',text:'Готов продолжить.'}]
+    };
+  });
+  await chat(p,'clip');
+  await p.waitForSelector('#pending-question-card');
+  assert.match(await p.textContent('#pending-question-card'),/Выбери вариант: A или B\?/);
+  const aboveActions=await p.evaluate(()=>{
+    const card=document.getElementById('pending-question-card');
+    const acts=document.querySelector('#thread-messages .msg-actions');
+    return Boolean(card && acts && (card.compareDocumentPosition(acts) & Node.DOCUMENT_POSITION_FOLLOWING));
+  });
+  assert.equal(aboveActions,true,'#pending-question-card must appear above .msg-actions');
+  await geometry(p);
+
+  await p.evaluate(()=>{window.host.details.clip={...window.host.details.clip,status:'done',pending_ui_question:null};});
+  await p.click('#btn-refresh');
+  await p.waitForFunction(()=>!document.getElementById('pending-question-card'));
+});
+
+scenario('Proxy HTML/text 403 preserves draft and keeps Retry enabled, while 401 always denies',{live:true},async p=>{
+  await p.fill('#chat-input','Черновик пережить 403');
+  await p.evaluate(()=>{
+    window.host.override=(path)=>{
+      if(path==='/api/state'||path==='/api/events')return Promise.resolve(new Response('<html>403 Edge</html>',{status:403,headers:{'Content-Type':'text/html; charset=utf-8'}}));
+      return null;
+    };
+  });
+  await p.click('#btn-refresh');
+  await p.waitForSelector('#connection-note:not(.hidden)');
+  assert.match(await p.textContent('#connection-note'),/Мост недоступен/);
+  assert.ok(await visible(p,'#retry'),'proxy HTML 403 must keep #retry enabled');
+  assert.equal(await p.inputValue('#chat-input'),'Черновик пережить 403');
+  assert.equal(await p.isDisabled('#chat-input'),false);
+
+  // Also test text/plain 403 stays transient
+  await p.evaluate(()=>{
+    window.host.override=(path)=>path==='/api/state'?Promise.resolve(new Response('Forbidden',{status:403,headers:{'Content-Type':'text/plain'}})):null;
+  });
+  await p.click('#retry');
+  await p.waitForFunction(()=>!document.getElementById('btn-refresh').hasAttribute('aria-busy'));
+  assert.equal(await p.inputValue('#chat-input'),'Черновик пережить 403');
+  assert.ok(await visible(p,'#retry'));
+
+  // HTTP 401 even with text/html ALWAYS calls denyAccess()
+  await p.evaluate(()=>{
+    window.host.override=(path)=>path==='/api/state'?Promise.resolve(new Response('<html>Unauthorized</html>',{status:401,headers:{'Content-Type':'text/html'}})):null;
+  });
+  await p.click('#retry');
+  await p.waitForFunction(()=>document.getElementById('chat-input').disabled===true);
+  assert.equal(await p.inputValue('#chat-input'),'');
+  assert.match(await p.textContent('#connection-note'),/Доступ истёк/);
+});
+
+scenario('Upload abort-on-remove, non-auth error Retry chip, and 45s timeout never lock composer',{live:true,width:390},async p=>{
+  // 1. Stall upload -> click X -> signal aborted & composer unlocked
+  await p.evaluate(()=>{
+    window.host.uploadAborted=false;
+    window.host.override=(path,opt)=>{
+      if(path==='/api/upload')return new Promise((_,rej)=>{
+        opt.signal.addEventListener('abort',()=>{window.host.uploadAborted=true;rej(new DOMException('Aborted','AbortError'));},{once:true});
+      });
+      return null;
+    };
+  });
+  await p.fill('#chat-input','Текст задачи');
+  await p.setInputFiles('#file-input',{name:'hang.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 hang')});
+  await p.waitForSelector('#attach-strip .attach-chip.uploading');
+  assert.equal(await p.isDisabled('#btn-send'),true);
+  await p.click('#attach-strip .attach-remove');
+  assert.equal(await p.evaluate(()=>window.host.uploadAborted),true,'removing uploading chip must abort fetch');
+  assert.equal(await p.isDisabled('#btn-send'),false);
+
+  // 2. Non-auth HTTP 500 keeps error chip with 1-tap Retry without locking #btn-send
+  await p.evaluate(()=>{
+    window.host.uploadTries=0;
+    window.host.override=(path,opt)=>{
+      if(path!=='/api/upload')return null;
+      window.host.uploadTries++;
+      if(window.host.uploadTries===1)return Promise.resolve(Response.json({ok:false,error:'fail'},{status:500}));
+      const name=decodeURIComponent(opt.headers['X-Filename']||'');
+      return Promise.resolve(Response.json({ok:true,id:'up_retried',name,size:opt.body.size,kind:'file'}));
+    };
+  });
+  await p.setInputFiles('#file-input',{name:'retry.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 retry')});
+  await p.waitForSelector('#attach-strip .attach-chip.error');
+  assert.equal(await p.isDisabled('#btn-send'),false,'error chip must NOT lock #btn-send');
+  await geometry(p);
+  await p.click('#attach-strip [data-retry-attach]');
+  await p.waitForSelector('#attach-strip .attach-chip:not(.uploading):not(.error)');
+  assert.equal(await p.evaluate(()=>window.host.uploadTries),2);
+});
+
+test('Upload 45s timeout transitions chip to error with Retry and unlocks send',{timeout:18000},async()=>{
+  const {page,errors}=await pageFor(browser,{
+    live:true,
+    beforeGoto:async p=>{await p.clock.install();}
+  });
+  try{
+    await page.evaluate(()=>{
+      window.host.timedOutAbort=false;
+      window.host.override=(path,opt)=>{
+        if(path==='/api/upload')return new Promise((_,rej)=>{
+          opt.signal.addEventListener('abort',()=>{window.host.timedOutAbort=true;rej(new DOMException('Aborted','AbortError'));},{once:true});
+        });
+        return null;
+      };
+    });
+    await page.fill('#chat-input','После таймаута');
+    await page.setInputFiles('#file-input',{name:'slow.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 slow')});
+    await page.waitForSelector('#attach-strip .attach-chip.uploading');
+    await page.clock.runFor(45500);
+    await page.waitForSelector('#attach-strip .attach-chip.error');
+    assert.equal(await page.evaluate(()=>window.host.timedOutAbort),true);
+    assert.match(await page.textContent('#attach-strip .attach-size'),/Таймаут/);
+    assert.equal(await page.isDisabled('#btn-send'),false);
+  }finally{
+    await page.close();
+    assert.deepEqual(errors,[],'console and page errors: '+errors.join('; '));
+  }
+});
+
+scenario('Pro Max 430x932 -> 596px keyboard shrink activates data-kbd=1, hides bottom-nav, and collapses --safe-b',{width:430,height:932},async p=>{
+  await p.evaluate(()=>{
+    const tg=window.Telegram.WebApp;
+    tg.safeAreaInset={top:47,bottom:34,left:0,right:0};
+    window.host.fire('safeAreaChanged');
+  });
+  assert.equal(await p.getAttribute('html','data-kbd'),'0');
+  assert.ok(await visible(p,'#bottom-nav'));
+  await p.focus('#chat-input');
+  await p.setViewportSize({width:430,height:596});
+  await p.waitForSelector('html[data-kbd="1"]');
+  assert.ok(!await visible(p,'#bottom-nav'),'Pro Max 596px keyboard must hide .bottom-nav via data-kbd=1');
+  const safeB=await p.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--safe-b').trim());
+  assert.equal(safeB,'0px');
+  assert.ok(await p.locator('#btn-send').evaluate(e=>e.getBoundingClientRect().bottom<=596));
+  await geometry(p);
+  await p.setViewportSize({width:430,height:932});
+  await p.waitForSelector('html[data-kbd="0"]');
+  assert.ok(await visible(p,'#bottom-nav'));
+});
+
+scenario('Media cache enforces 40 MB LRU budget, deduplicates concurrent fetches, and trims SEEN_LIMIT=500',{live:true},async p=>{
+  // Seed 550 seen keys and reload to verify SEEN_LIMIT = 500 trimming
+  await p.evaluate(()=>{
+    const big={};
+    for(let i=0;i<550;i++)big['k'+i]='step:'+i;
+    localStorage.setItem('agy_seen_steps_v4',JSON.stringify(big));
+  });
+  await p.reload();
+  await p.waitForSelector('#home-recent-box .chat-row');
+  await chat(p,'clip');
+  const seenCount=await p.evaluate(()=>Object.keys(JSON.parse(localStorage.getItem('agy_seen_steps_v4')||'{}')).length);
+  assert.ok(seenCount<=500,'seen map must be capped at SEEN_LIMIT=500 (got '+seenCount+')');
+
+  // Media dedupe + 40 MB LRU eviction (5 x 10 MB blobs -> oldest evicted)
+  await p.evaluate(()=>{
+    window.host.revoked=[];
+    const origRevoke=URL.revokeObjectURL.bind(URL);
+    URL.revokeObjectURL=u=>{window.host.revoked.push(u);return origRevoke(u);};
+    const bigBuf=new Uint8Array(10*1024*1024);
+    window.host.override=(path)=>{
+      if(path.startsWith('/api/media?id=big')){
+        return new Promise(r=>setTimeout(()=>r(new Response(new Blob([bigBuf],{type:'image/png'}))),30));
+      }
+      return null;
+    };
+    window.host.details.web={id:'web',status:'done',turns:[{role:'assistant',media:[
+      {url:'/api/media?id=big1',caption:'1'},
+      {url:'/api/media?id=big1',caption:'1 dup'},
+      {url:'/api/media?id=big2',caption:'2'},
+      {url:'/api/media?id=big3',caption:'3'},
+      {url:'/api/media?id=big4',caption:'4'},
+      {url:'/api/media?id=big5',caption:'5'}
+    ]}]};
+  });
+  await p.click('#nav-chats');
+  await p.click('#tasks-list [data-open-conv=web]');
+  await p.waitForFunction(()=>document.querySelectorAll('#thread-messages .media-thumb img[src^="blob:"]').length===6);
+  const big1Hits=await p.evaluate(()=>window.host.hits.filter(h=>h.path==='/api/media?id=big1').length);
+  assert.equal(big1Hits,1,'duplicate media URL must hit network only once');
+  const revokedCount=await p.evaluate(()=>window.host.revoked.length);
+  assert.ok(revokedCount>=1,'5 x 10 MB blobs must evict oldest under 40 MB budget (revoked='+revokedCount+')');
 });

@@ -131,7 +131,7 @@ const Panel = (() => {
       if (!known) projects.push({key,label});
       return {...c,project_key:key,project_label:label,status:status(c.status)};
     });
-    return {version:data.version,machine:data.machine,conversations,projects,
+    return {version:data.version,machine:data.machine,rev:Number.isSafeInteger(data.rev)?data.rev:null,conversations,projects,
       settings:record(data.settings)?data.settings:{},work_status:record(data.work_status)?data.work_status:null};
   }
   return {normalize,patch,appearance,encode,decode,theme,hash,status,priority,matches,media,apiOrigin,cleanAddress,safeLink,command,payload,record};

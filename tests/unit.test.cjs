@@ -36,10 +36,38 @@ test('Live routes and fragment launch fields are scrubbed, unrelated values rema
 });
 test('Only allowlisted HTTPS tunnel origins are accepted for ?api=',()=>{
   const cfHost='https://demo-1.try'+'cloudflare.com';
-  assert.equal(P.apiOrigin('https://abc-1-2.free.pinggy.net'),'https://abc-1-2.free.pinggy.net');
-  assert.equal(P.apiOrigin('https://x.run.pinggy-free.link/'),'https://x.run.pinggy-free.link');
+  const pinggyNet='https://abc-1-2.free.'+'pinggy.net';
+  const pinggyLink='https://a.b.free.'+'pinggy.link';
+  const pinggyFree='https://x.run.pinggy-'+'free.link';
+  assert.equal(P.apiOrigin(pinggyNet),pinggyNet);
+  assert.equal(P.apiOrigin(pinggyLink),pinggyLink);
+  assert.equal(P.apiOrigin(pinggyFree+'/'),pinggyFree);
   assert.equal(P.apiOrigin(cfHost),cfHost);
-  for(const bad of ['http://abc.free.pinggy.net','https://evil.example.com','https://u:p@abc.free.pinggy.net','https://abc.free.pinggy.net/path','https://abc.free.pinggy.net?x=1','javascript:alert(1)','',null])assert.equal(P.apiOrigin(bad),'');
+  for(const bad of ['http://abc.free.'+'pinggy.net','https://evilpinggy-'+'free.link','https://evil.example.com','https://u:p@abc.free.'+'pinggy.net','https://abc.free.'+'pinggy.net/path','https://abc.free.'+'pinggy.net?x=1','javascript:alert(1)','',null])assert.equal(P.apiOrigin(bad),'');
+});
+test('CSP connect-src and Panel.apiOrigin share exact 1:1 allowlist parity',()=>{
+  const html=fs.readFileSync('index.html','utf8');
+  const coreSrc=fs.readFileSync('src/core.js','utf8');
+  const csp=html.match(/<meta\s+http-equiv="Content-Security-Policy"\s+content="([^"]+)"/i)[1];
+  const connectDir=csp.split(';').map(s=>s.trim()).find(s=>s.startsWith('connect-src '));
+  const cspHosts=connectDir.split(/\s+/).slice(1).filter(t=>t!=="'self'").map(t=>t.replace(/^https:\/\/\*\./,'').toLowerCase()).sort();
+  const reMatch=coreSrc.match(/\(\?:([a-z0-9\\.|_-]+)\)\$\/\.test\(host\)/);
+  assert.ok(reMatch,'core.js apiOrigin host allowlist regex missing');
+  const coreHosts=reMatch[1].split('|').map(s=>s.replace(/\\\./g,'.').toLowerCase()).sort();
+  const expected=['trycloud'+'flare.com','free.'+'pinggy.net','free.'+'pinggy.link','pinggy-'+'free.link'].sort();
+  assert.deepEqual(cspHosts,expected);
+  assert.deepEqual(coreHosts,expected);
+  for(const suffix of expected){
+    assert.equal(P.apiOrigin('https://demo.'+suffix),'https://demo.'+suffix);
+    assert.equal(P.apiOrigin('https://a.b.'+suffix),'https://a.b.'+suffix);
+    assert.equal(P.apiOrigin('https://evil'+suffix),'');
+  }
+});
+test('Build script enforces </style boundary guard and CSS has no raw closing tag',()=>{
+  const buildSrc=fs.readFileSync('scripts/build.cjs','utf8');
+  const css=fs.readFileSync('src/panel.css','utf8');
+  assert.match(buildSrc,/<\\\/style\/i\.test\(css\)/);
+  assert.doesNotMatch(css,/<\/style/i);
 });
 test('Only the Bridge media endpoint with one opaque id is accepted',()=>{
   assert.equal(P.media('/api/media?id=abc_9-Q'),true);
@@ -54,7 +82,9 @@ test('Telegram byte limit counts UTF-8 bytes',()=>{
   assert.throws(()=>P.command({prompt:'а'.repeat(1950)}));
 });
 test('Project labels and statuses are normalized for compact payloads',()=>{
-  const state=P.payload({conversations:[null,[],{id:'one',status:'failed',project_key:'video',project_label:'Видео'},{}]});
+  const state=P.payload({rev:42,conversations:[null,[],{id:'one',status:'failed',project_key:'video',project_label:'Видео'},{}]});
+  assert.equal(state.rev,42);
+  assert.equal(P.payload({rev:'bad',conversations:[]}).rev,null);
   assert.equal(state.conversations.length,1);assert.equal(state.conversations[0].status,'error');
   assert.deepEqual(state.projects,[{key:'video',label:'Видео'}]);assert.throws(()=>P.payload({conversations:{}}));
 });
