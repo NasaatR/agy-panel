@@ -83,10 +83,11 @@ async function geometry(page){
       const r=node.getBoundingClientRect();
       if(!r.width||!r.height||getComputedStyle(node).visibility==='hidden'||node.closest('details:not([open]) > :not(summary)'))continue;
       const label=node.id||node.className||node.tagName;
-      if(r.left<-.51||r.right>width+.51)problems.push([label,'bounds',r.left,r.right]);
+      const inHScroll=node.closest('.h-scroll')&&node!==node.closest('.h-scroll');
+      if(!inHScroll&&(r.left<-.51||r.right>width+.51))problems.push([label,'bounds',r.left,r.right]);
       if(node.matches('button,summary,input,textarea')&&(r.width<43.99||r.height<43.99))problems.push([label,'tap',r.width,r.height]);
       if(node.matches('input,textarea')&&parseFloat(getComputedStyle(node).fontSize)<16)problems.push([label,'font']);
-      if(node.matches('html,main,section,dialog,.sheet,.sheet-body,.drawer,.drawer-body,.drawer-filters,.chat-row,.row-main,.row-meta,.bottom-dock,.setting-row,.setting-ctrl,.h-scroll,.seg,.card,.thread-view,.msg-row,.lightbox-bar,.composer-pill')&&node.scrollWidth>node.clientWidth+1)problems.push([label,'overflow',node.scrollWidth,node.clientWidth]);
+      if(node.matches('html,main,section,dialog,.sheet,.sheet-body,.drawer,.drawer-body,.drawer-filters,.chat-row,.row-main,.row-meta,.bottom-dock,.setting-row,.setting-ctrl,.seg,.card,.thread-view,.msg-row,.lightbox-bar,.composer-pill')&&node.scrollWidth>node.clientWidth+1)problems.push([label,'overflow',node.scrollWidth,node.clientWidth]);
     }
     return problems;
   });

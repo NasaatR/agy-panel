@@ -443,10 +443,13 @@
     if (canCallLiveApi()) {
       return apiFetch("/api/dispatch", { method: "POST", body: JSON.stringify(payload) });
     }
-    if (inTelegram && tg && !tg.initDataUnsafe?.query_id && typeof tg.sendData === "function") {
+    if (inTelegram && tg && !tg.initData && !tg.initDataUnsafe?.query_id && typeof tg.sendData === "function") {
       const encoded=Panel.command(payload);
       try {tg.sendData(encoded);} catch {throw Error("Telegram не принял сообщение");}
       return {ok:true,via:"sendData"};
+    }
+    if (inTelegram && tg && (tg.initData || tg.initDataUnsafe?.query_id)) {
+      return Promise.reject(new Error("Режим снимка: отправь задачу через «✨ Панель App» внизу или прямо в чат бота"));
     }
     return Promise.reject(new Error("Откройте панель через «✨ Панель App» в боте"));
   }
@@ -905,6 +908,14 @@
       if(key) Array.from(node.querySelectorAll("button")).find(b=>b.dataset[key]===prev[key])?.focus({preventScroll:true});
     }
   }
+  function cleanTitleText(raw, pinned){
+    let t = String(raw || "").trim();
+    if (pinned) t = t.replace(/\s*\[MAIN\]\s*/gi, " ").replace(/\s{2,}/g, " ").trim();
+    return t;
+  }
+  function cleanPreviewText(raw){
+    return String(raw || "").replace(/^[\s>#*\-•`]+/, "").replace(/[*`~]+/g, "").replace(/\s+/g, " ").trim();
+  }
   function renderConvRowHtml(c, opts={}){
     const id=convKey(c);
     const active=state.activeConvId===id && !!id;
@@ -912,11 +923,13 @@
     const p=Panel.priority(c.priority || c.priority_level);
     const priority=p?'<span class="rank '+p[0]+'">↑ '+p[1]+'</span>':"";
     const tag='<span class="folder-tag '+tone(c.project_key)+'">'+folderIcon+'<span>'+esc(c.project_label||"Общее")+'</span></span>';
-    const preview=c.hint || c.reply_snippet || c.user_snippet || "";
+    const preview=cleanPreviewText(c.hint || c.reply_snippet || c.user_snippet || "");
     const unread=!opts.preview && !active && isConvUnread(c) && status!=="waiting";
+    const isPinned=Boolean(c.pinned||c.is_main);
+    const displayTitle=cleanTitleText(c.title||c.short_id||"Чат",isPinned)||c.short_id||"Чат";
     const start=opts.preview?'<div class="chat-row">':'<button type="button" class="chat-row'+(active?' active-row':'')+'" data-open-conv="'+esc(id)+'" aria-current="'+active+'">';
     return start+'<span class="row-main"><span class="row-top">'+
-      ((c.pinned||c.is_main)?pinIcon:"")+'<span class="row-title">'+esc(c.title||c.short_id||"Чат")+'</span>'+
+      (isPinned?pinIcon:"")+'<span class="row-title">'+esc(displayTitle)+'</span>'+
       (unread?'<span class="unread-dot" role="img" aria-label="Новый ответ"></span>':'')+
       '<span class="row-time">'+esc(c.elapsed)+'</span></span>'+
       (preview?'<span class="row-sub">'+esc(preview)+'</span>':'')+
@@ -1112,8 +1125,19 @@
     const convs = d.conversations || [];
     const projects = d.projects || [];
 
+    const stCounts = {
+      unread: convs.filter(c => isConvUnread(c)).length,
+      running: convs.filter(c => Panel.status(c.status) === "running").length,
+      waiting: convs.filter(c => Panel.status(c.status) === "waiting").length,
+      error: convs.filter(c => Panel.status(c.status) === "error").length
+    };
+    const stLabels = {all:"Все",unread:"Новые",running:"В работе",waiting:"Ждут",done:"Готово",error:"Ошибки"};
     elements("[data-sb-filter]").forEach(b => {
-      b.setAttribute("aria-pressed", b.dataset.sbFilter === state.sidebarFilter ? "true" : "false");
+      const fk = b.dataset.sbFilter || "all";
+      b.setAttribute("aria-pressed", fk === state.sidebarFilter ? "true" : "false");
+      const cnt = stCounts[fk] || 0;
+      const next = esc(stLabels[fk] || b.textContent) + (cnt > 0 ? ' <span class="pill-cnt">' + cnt + '</span>' : "");
+      if (b.innerHTML !== next) b.innerHTML = next;
     });
 
     const counts = Object.create(null);
@@ -1123,6 +1147,8 @@
     });
     const projBar = document.getElementById("sidebar-proj-pills");
     const activeProjects = projects.filter(p => (counts[p.key] || 0) > 0 || p.key === state.sidebarProject);
+    const onlyGeneric = activeProjects.length <= 1 && (!activeProjects.length || activeProjects[0].key === "general") && state.sidebarProject === "all";
+    projBar.classList.toggle("hidden", onlyGeneric);
     putHtml(projBar,
       '<button type="button" class="pill" data-sb-proj="all" aria-pressed="' + (state.sidebarProject === "all" ? "true" : "false") + '">Все папки</button>' +
       activeProjects.map(p =>

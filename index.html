@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Nk9bdSAq0RTNggBKsuP/696VLJ2npLjnulbCZLjJeFg=' https://telegram.org/js/telegram-web-app.js; connect-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-fK4lqJd9HRyWpZhuhD5EU5fdJHA/31T9e4BW/fKhghw=' https://telegram.org/js/telegram-web-app.js; connect-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23161616'/%3E%3Cg fill='none' stroke='%23F0F0F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3Crect x='4.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
@@ -702,17 +702,28 @@ svg{flex:none}
 .bnav-btn{height:50px;gap:3px}
 .bnav-badge{right:calc(50% - 25px);top:1px}
 .drawer{width:min(410px,95vw);padding:var(--safe-t) var(--safe-r) 0 var(--safe-l)}
-.drawer-foot{padding-bottom:calc(8px + var(--safe-b))}
+.drawer-foot{padding:6px 10px calc(6px + var(--safe-b));gap:4px}
 .drawer-foot .btn{padding-inline:4px}
-.drawer-head{padding:8px 10px 5px;gap:5px}
-.drawer-filters{padding:0 10px 8px;gap:6px;flex:0 1 auto;min-height:0;max-height:37%;overflow-y:auto;overscroll-behavior:contain}
-.drawer-filters .h-scroll{overflow:visible;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;touch-action:pan-y}
-.drawer-filters .pill{justify-content:center;padding:0 4px;min-width:44px;font-size:12.5px}
-#sidebar-proj-pills{display:flex;flex-wrap:wrap}
-#sidebar-proj-pills .pill{padding-inline:10px;max-width:100%}
-.drawer-body{min-height:70px;padding-inline:10px}
-.drawer .chat-row{padding:10px 11px}
-.drawer-group-title{color:var(--muted);letter-spacing:.015em;text-transform:none;font-size:13px}
+.drawer-head{padding:6px 10px 2px;gap:5px}
+.drawer-filters{padding:0 10px 4px;gap:0;flex:0 0 auto;min-height:0;border-bottom:1px solid var(--border)}
+.drawer-filters .h-scroll{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:4px;touch-action:pan-x;scrollbar-width:none;align-items:center;margin:0 -10px;padding:0 10px}
+.drawer-filters .h-scroll+.h-scroll{margin-top:-8px}
+.drawer-filters .pill{position:relative;z-index:0;flex:0 0 auto;justify-content:center;padding:0 11px;min-width:44px;min-height:44px;height:44px;border:0;background:transparent;border-radius:0;font-size:12.5px;font-weight:550;color:var(--muted)}
+.drawer-filters .pill::before{content:"";position:absolute;inset:7px 0;z-index:-1;border-radius:9px;border:1px solid var(--border);background:var(--surface);transition:background-color .14s ease,border-color .14s ease}
+.drawer-filters .pill:hover,.drawer-filters .pill:active{color:var(--fg)}
+.drawer-filters .pill:hover::before,.drawer-filters .pill:active::before{border-color:var(--border-strong)}
+.drawer-filters .pill[aria-pressed="true"]{background:transparent;color:var(--fg);font-weight:650}
+.drawer-filters .pill[aria-pressed="true"]::before{background:var(--elevated);border-color:var(--border-strong)}
+.drawer-filters .pill:focus-visible{outline-offset:-5px}
+.pill-cnt{font-size:11px;font-weight:600;opacity:.75;font-variant-numeric:tabular-nums}
+#sidebar-proj-pills .pill{padding:0 9px;font-size:12px;max-width:220px}
+#sidebar-proj-pills .pill::before{inset:8px 0;border-radius:8px;background:transparent;border-color:var(--border)}
+#sidebar-proj-pills .pill[aria-pressed="true"]::before{background:var(--elevated);border-color:var(--border-strong)}
+#sidebar-new-in-proj{margin-top:4px}
+.drawer-body{min-height:70px;padding:6px 10px 18px}
+.drawer .chat-row{padding:9px 11px}
+.drawer-group{margin-bottom:10px}
+.drawer-group-title{color:var(--muted);letter-spacing:.015em;text-transform:none;font-size:12.5px;padding:2px 4px 4px}
 .drawer-foot .foot-meta{overflow-wrap:anywhere;gap:10px}
 .foot-meta span:last-child{flex:none}
 .sheet-dialog{padding:var(--safe-t) var(--safe-r) 0 var(--safe-l)}
@@ -787,7 +798,7 @@ svg{flex:none}
 }
 @media(max-width:335px){.home-filter span{display:none}.seg button{font-size:12px}}
 .short .drawer-foot,.short .bottom-nav{display:none}
-.short .drawer-filters{max-height:31%}
+.short .drawer-filters #sidebar-proj-pills{display:none}
 .short .topbar{height:46px}
 .short .sheet{height:96%}
 .short .confirm-sheet{height:auto}
@@ -1759,10 +1770,13 @@ const Panel = (() => {
     if (canCallLiveApi()) {
       return apiFetch("/api/dispatch", { method: "POST", body: JSON.stringify(payload) });
     }
-    if (inTelegram && tg && !tg.initDataUnsafe?.query_id && typeof tg.sendData === "function") {
+    if (inTelegram && tg && !tg.initData && !tg.initDataUnsafe?.query_id && typeof tg.sendData === "function") {
       const encoded=Panel.command(payload);
       try {tg.sendData(encoded);} catch {throw Error("Telegram не принял сообщение");}
       return {ok:true,via:"sendData"};
+    }
+    if (inTelegram && tg && (tg.initData || tg.initDataUnsafe?.query_id)) {
+      return Promise.reject(new Error("Режим снимка: отправь задачу через «✨ Панель App» внизу или прямо в чат бота"));
     }
     return Promise.reject(new Error("Откройте панель через «✨ Панель App» в боте"));
   }
@@ -2221,6 +2235,14 @@ const Panel = (() => {
       if(key) Array.from(node.querySelectorAll("button")).find(b=>b.dataset[key]===prev[key])?.focus({preventScroll:true});
     }
   }
+  function cleanTitleText(raw, pinned){
+    let t = String(raw || "").trim();
+    if (pinned) t = t.replace(/\s*\[MAIN\]\s*/gi, " ").replace(/\s{2,}/g, " ").trim();
+    return t;
+  }
+  function cleanPreviewText(raw){
+    return String(raw || "").replace(/^[\s>#*\-•`]+/, "").replace(/[*`~]+/g, "").replace(/\s+/g, " ").trim();
+  }
   function renderConvRowHtml(c, opts={}){
     const id=convKey(c);
     const active=state.activeConvId===id && !!id;
@@ -2228,11 +2250,13 @@ const Panel = (() => {
     const p=Panel.priority(c.priority || c.priority_level);
     const priority=p?'<span class="rank '+p[0]+'">↑ '+p[1]+'</span>':"";
     const tag='<span class="folder-tag '+tone(c.project_key)+'">'+folderIcon+'<span>'+esc(c.project_label||"Общее")+'</span></span>';
-    const preview=c.hint || c.reply_snippet || c.user_snippet || "";
+    const preview=cleanPreviewText(c.hint || c.reply_snippet || c.user_snippet || "");
     const unread=!opts.preview && !active && isConvUnread(c) && status!=="waiting";
+    const isPinned=Boolean(c.pinned||c.is_main);
+    const displayTitle=cleanTitleText(c.title||c.short_id||"Чат",isPinned)||c.short_id||"Чат";
     const start=opts.preview?'<div class="chat-row">':'<button type="button" class="chat-row'+(active?' active-row':'')+'" data-open-conv="'+esc(id)+'" aria-current="'+active+'">';
     return start+'<span class="row-main"><span class="row-top">'+
-      ((c.pinned||c.is_main)?pinIcon:"")+'<span class="row-title">'+esc(c.title||c.short_id||"Чат")+'</span>'+
+      (isPinned?pinIcon:"")+'<span class="row-title">'+esc(displayTitle)+'</span>'+
       (unread?'<span class="unread-dot" role="img" aria-label="Новый ответ"></span>':'')+
       '<span class="row-time">'+esc(c.elapsed)+'</span></span>'+
       (preview?'<span class="row-sub">'+esc(preview)+'</span>':'')+
@@ -2428,8 +2452,19 @@ const Panel = (() => {
     const convs = d.conversations || [];
     const projects = d.projects || [];
 
+    const stCounts = {
+      unread: convs.filter(c => isConvUnread(c)).length,
+      running: convs.filter(c => Panel.status(c.status) === "running").length,
+      waiting: convs.filter(c => Panel.status(c.status) === "waiting").length,
+      error: convs.filter(c => Panel.status(c.status) === "error").length
+    };
+    const stLabels = {all:"Все",unread:"Новые",running:"В работе",waiting:"Ждут",done:"Готово",error:"Ошибки"};
     elements("[data-sb-filter]").forEach(b => {
-      b.setAttribute("aria-pressed", b.dataset.sbFilter === state.sidebarFilter ? "true" : "false");
+      const fk = b.dataset.sbFilter || "all";
+      b.setAttribute("aria-pressed", fk === state.sidebarFilter ? "true" : "false");
+      const cnt = stCounts[fk] || 0;
+      const next = esc(stLabels[fk] || b.textContent) + (cnt > 0 ? ' <span class="pill-cnt">' + cnt + '</span>' : "");
+      if (b.innerHTML !== next) b.innerHTML = next;
     });
 
     const counts = Object.create(null);
@@ -2439,6 +2474,8 @@ const Panel = (() => {
     });
     const projBar = document.getElementById("sidebar-proj-pills");
     const activeProjects = projects.filter(p => (counts[p.key] || 0) > 0 || p.key === state.sidebarProject);
+    const onlyGeneric = activeProjects.length <= 1 && (!activeProjects.length || activeProjects[0].key === "general") && state.sidebarProject === "all";
+    projBar.classList.toggle("hidden", onlyGeneric);
     putHtml(projBar,
       '<button type="button" class="pill" data-sb-proj="all" aria-pressed="' + (state.sidebarProject === "all" ? "true" : "false") + '">Все папки</button>' +
       activeProjects.map(p =>
