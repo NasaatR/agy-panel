@@ -199,8 +199,16 @@ scenario('Failed send does not leak upstream text or discard a draft',{live:true
   await p.evaluate(()=>window.host.status=200);await p.click('#retry');
   await p.waitForSelector('#connection-note.hidden',{state:'attached'});assert.ok(!await visible(p,'#connection-note'));
 });
-scenario('Expired access clears rendered content, drafts, timers and disables input',{live:true},async p=>{
+scenario('Expired access clears rendered content, drafts, search, selected project, timers and disables input',{live:true},async p=>{
   await p.fill('#chat-input','Секретный черновик 1');
+  await p.click('#nav-projects');
+  await p.fill('#project-search','видео');
+  await p.click('#projects-close');
+  await p.click('#nav-chats');
+  await p.fill('#search-input','секретный запрос');
+  await p.click('[data-sb-proj=video]');
+  assert.match(await p.textContent('#sidebar-new-in-proj'),/Видео/);
+  await p.click('#sidebar-close');
   await chat(p,'clip');
   await p.fill('#chat-input','Секретный черновик 2');
   await p.evaluate(()=>window.host.status=403);await p.click('#btn-refresh');
@@ -212,6 +220,16 @@ scenario('Expired access clears rendered content, drafts, timers and disables in
   assert.ok(await p.isDisabled('#btn-send'));
   assert.ok(!await visible(p,'#retry'));
   assert.ok(await visible(p,'#btn-reopen-panel'));
+  // Reopening sidebar / projects after 401/403 must reveal zero stale search, project label or filter counts
+  await p.click('#nav-chats');
+  assert.equal(await p.inputValue('#search-input'),'');
+  assert.ok(!await visible(p,'#sidebar-new-in-proj'));
+  assert.doesNotMatch(await p.textContent('#sidebar-new-in-proj'),/Видео/);
+  assert.equal(await p.locator('[data-sb-filter] .pill-cnt').count(),0);
+  await closed(p);
+  await p.click('#nav-projects');
+  assert.equal(await p.inputValue('#project-search'),'');
+  await closed(p);
   await p.click('#btn-reopen-panel');
   assert.ok((await state(p)).calls.includes('close'));
 });
@@ -525,12 +543,30 @@ scenario('SSE api_origin rotation swaps origin cleanly, ignores duplicate/invali
   assert.equal((await state(p)).events.length,1,'duplicate/invalid api_origin must not reconnect SSE');
   assert.equal((await state(p)).hits.length,hitsBefore,'duplicate api_origin must not trigger redundant state fetch');
 
-  // Valid new origin swaps apiOrigin, aborts old SSE, reconnects & refreshes on new origin
+  // Valid new origin swaps apiOrigin, aborts old SSE, reconnects & refreshes on new origin;
+  // a late 401 from an in-flight request on the OLD origin must NOT invoke denyAccess()!
+  await p.fill('#chat-input','Черновик пережить ротацию');
+  await p.evaluate(([oldO])=>{
+    window.host.override=(path,_opt,fullUrl)=>{
+      if(fullUrl===oldO+'/api/state'){
+        return new Promise(resolve=>{
+          window.host.releaseOld401=()=>resolve(Response.json({error:'old origin retired'},{status:401}));
+        });
+      }
+      return null;
+    };
+  },[oldOrigin]);
+  await p.click('#btn-refresh');
+  await p.waitForFunction(()=>typeof window.host.releaseOld401==='function');
   await p.evaluate(([newO])=>{
     window.host.events[0].enqueue(new TextEncoder().encode('data: {"type":"api_origin","url":"'+newO+'"}\n\n'));
   },[newOrigin]);
+  await p.evaluate(()=>window.host.releaseOld401());
   await p.waitForFunction(o=>window.host.hits.some(h=>h.url===o+'/api/state')&&window.host.hits.some(h=>h.url===o+'/api/events'),newOrigin);
   assert.ok((await state(p)).eventAborts.includes(0),'old SSE stream must be aborted on rotation');
+  assert.equal(await p.isDisabled('#chat-input'),false,'late 401 from old origin must NOT trigger denyAccess()');
+  assert.equal(await p.inputValue('#chat-input'),'Черновик пережить ротацию');
+  await p.evaluate(()=>{window.host.override=null;});
 
   // >=3 consecutive live failures surface 1-tap Reopen button calling tg.close()
   await p.evaluate(()=>window.host.status=503);
@@ -630,7 +666,7 @@ test('SSE 45s stale watchdog, 28s/3.5s adaptive poll, visibility suspend/resume 
   }
 });
 
-scenario('live_activity mutation preserves table DOM nodes and rev-gated /api/conversation skip respects running/waiting',{live:true},async p=>{
+scenario('live_activity mutation preserves table DOM nodes and manual refresh still fetches detail',{live:true},async p=>{
   await p.evaluate(()=>{
     window.host.data={...window.host.data,rev:10};
     window.host.details.clip={
@@ -638,7 +674,7 @@ scenario('live_activity mutation preserves table DOM nodes and rev-gated /api/co
       turns:[{role:'assistant',text:'| Col | Val |\n|---|---|\n| K | V |'}]
     };
     window.host.details.motion={
-      id:'motion',status:'done',
+      id:'motion',status:'done',rev:10,
       turns:[{role:'assistant',text:'Финальный ответ motion.'}]
     };
   });
@@ -654,14 +690,11 @@ scenario('live_activity mutation preserves table DOM nodes and rev-gated /api/co
   }
   assert.equal(await p.evaluate(()=>window.__savedTd && window.__savedTd.isConnected),true,'table <td> must stay connected across live_activity ticks');
 
-  // Switch to done chat 'motion': silent poll with same rev skips /api/conversation; manual refresh & rev bump fetch it
   await p.click('#nav-chats');
   await p.click('#tasks-list [data-open-conv=motion]');
   await p.waitForFunction(()=>document.getElementById('thread-messages').textContent.includes('Финальный ответ motion.'));
   const convHits=()=>p.evaluate(()=>window.host.hits.filter(h=>h.path.startsWith('/api/conversation?id=motion')).length);
   const c0=await convHits();
-  // Trigger silent background refresh via visibilitychange/SSE? Wait: test direct poll interval or SSE?
-  // Let's verify manual refresh ALWAYS fetches even with unchanged rev=10
   await p.click('#btn-refresh');
   await p.waitForFunction(()=>!document.getElementById('btn-refresh').hasAttribute('aria-busy'));
   assert.equal(await convHits(),c0+1,'manual refresh must always fetch /api/conversation');
@@ -768,6 +801,10 @@ scenario('Markdown scanner preserves pipes in backticks/escaped pipes and metada
       'print(1)',
       '```',
       '',
+      '```' + 'x'.repeat(40),
+      'long_badge()',
+      '```',
+      '',
       'AFTER'
     ].join('\n');
     window.host.details.clip={id:'clip',turns:[{role:'assistant',text:md}]};
@@ -777,8 +814,9 @@ scenario('Markdown scanner preserves pipes in backticks/escaped pipes and metada
   const rows=await p.evaluate(()=>Array.from(document.querySelectorAll('#thread-messages tbody tr')).map(tr=>Array.from(tr.querySelectorAll('td')).map(td=>td.textContent)));
   assert.deepEqual(rows,[['id','string | null','END'],['gfm','int | str','OK'],['raw','a | b','tail']]);
   assert.equal(await p.locator('#thread-messages tbody code.inline-code',{hasText:'string | null'}).count(),1);
-  assert.equal(await p.locator('#thread-messages .code-card-head span').textContent(),'PYTHON');
-  assert.equal(await p.locator('#thread-messages .code-card pre').textContent(),'print(1)');
+  assert.equal(await p.locator('#thread-messages .code-card-head span').first().textContent(),'PYTHON');
+  assert.equal((await p.locator('#thread-messages .code-card-head span').nth(1).textContent()).length,24,'fence badge must be capped at 24 chars');
+  assert.equal(await p.locator('#thread-messages .code-card pre').first().textContent(),'print(1)');
   assert.equal(await p.locator('#thread-messages .prose-assistant > p',{hasText:'AFTER'}).count(),1);
 });
 

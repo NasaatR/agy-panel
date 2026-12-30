@@ -154,6 +154,8 @@
   let invalidSnapshot=false;
   let disconnected = false;
   let consecutiveLiveFailures = 0;
+  let originEpoch = 0;
+  let originAc = new AbortController();
   /** @type {number|null} */
   let lastConvRev = null;
   let lastConvFetchId = "";
@@ -462,11 +464,18 @@
   }
   function denyAccess(){
     state.authDenied=true;
+    originEpoch++;
+    try { originAc.abort(); } catch{}
+    originAc = new AbortController();
     suspendLive();
     state.sseConnected=false;
     state.data=null;
     state.activeConvId="";
     state.activeConvDetail=null;
+    state.composeProject="";
+    state.sidebarFilter="all";
+    state.sidebarProject="all";
+    state.search="";
     state.runningSinceTs=0;
     lastConvRev=null;
     lastConvFetchId="";
@@ -478,6 +487,15 @@
       input.value = "";
       input.disabled = true;
       autoGrowInput();
+    }
+    const searchInput = /** @type {HTMLInputElement|null} */ (el("search-input"));
+    if (searchInput) searchInput.value = "";
+    const projSearchInput = /** @type {HTMLInputElement|null} */ (el("project-search"));
+    if (projSearchInput) projSearchInput.value = "";
+    const projNewBtn = el("sidebar-new-in-proj");
+    if (projNewBtn) {
+      projNewBtn.textContent = "＋ Новый чат в проекте";
+      projNewBtn.classList.add("hidden");
     }
     ++viewVersion;
     ++detailEpoch;
@@ -492,11 +510,22 @@
     if (typingTxt) typingTxt.textContent = "";
     const typingSec = el("live-typing-sec");
     if (typingSec) typingSec.textContent = "";
+    for (const hid of ["sidebar-badge-dot","nav-chats-badge","nav-work-dot","ws-content"]) {
+      el(hid)?.classList.add("hidden");
+    }
+    const sbResetLabels = {all:"Все",unread:"Новые",running:"В работе",waiting:"Ждут",done:"Готово",error:"Ошибки"};
+    elements("[data-sb-filter]").forEach(b => {
+      const fk = b.dataset.sbFilter || "all";
+      b.setAttribute("aria-pressed", fk === "all" ? "true" : "false");
+      if (sbResetLabels[fk]) b.textContent = sbResetLabels[fk];
+    });
     state.codeBlocks=[];state.msgRawTexts=[];state.readerRawText="";
-    for(const id of ["thread-messages","thread-meta-pill","home-recent-box","tasks-list","projects-list-box","ws-body","reader-body","live-banner-title","live-banner-sub","home-status-line","sidebar-proj-pills"]) {
+    for(const id of ["thread-messages","thread-meta-pill","home-recent-box","tasks-list","projects-list-box","ws-body","ws-meta","matches","reader-body","live-banner-title","live-banner-sub","home-status-line","sidebar-proj-pills"]) {
       const node = el(id);
       if (node) { node.replaceChildren(); node.renderKey = ""; }
     }
+    const readerTitle = el("sheet-reader-title");
+    if (readerTitle) readerTitle.textContent = "Сообщение";
     const msgsEl = el("thread-messages");
     if (msgsEl) { msgsEl.dataset.convId = ""; msgsEl.dataset.hasDetail = "0"; }
     el("chat-header-title").textContent="Antigravity";
@@ -507,19 +536,25 @@
   }
   async function request(path,opts,media=false){
     if (!canCallLiveApi() || state.authDenied || !navigator.onLine) throw Error("Нет подключения");
+    const reqOriginEpoch = originEpoch;
+    const reqOriginSignal = originAc.signal;
     const ctrl=new AbortController();
     const stop=()=>ctrl.abort();
     const timer=setTimeout(stop,15000);
     ac.signal.addEventListener("abort",stop,{once:true});
+    reqOriginSignal.addEventListener("abort",stop,{once:true});
     try{
       const resp=await fetch(apiUrl(path),{...opts,...currentFetchPolicy(),signal:ctrl.signal,headers:buildAuthHeaders(media?{}:{"Content-Type":"application/json"})});
+      if(reqOriginEpoch !== originEpoch) throw Error("rotated");
       if(isAuthDenialResponse(resp)){denyAccess(); throw Error("denied");}
       if(!resp.ok) throw Error("http");
       const data=media?await resp.blob():await resp.json();
+      if(reqOriginEpoch !== originEpoch) throw Error("rotated");
       if(state.authDenied || ac.signal.aborted || (!media && (!Panel.record(data)||data.ok===false||data.error))) throw Error("invalid");
       consecutiveLiveFailures = 0;
       return data;
     }catch{
+      if (reqOriginEpoch !== originEpoch) throw Error("rotated");
       if (!state.authDenied && !ac.signal.aborted && navigator.onLine) {
         consecutiveLiveFailures++;
         if (consecutiveLiveFailures >= 3) {
@@ -531,6 +566,7 @@
     }finally{
       clearTimeout(timer);
       ac.signal.removeEventListener("abort",stop);
+      reqOriginSignal.removeEventListener("abort",stop);
     }
   }
   async function apiFetch(path,opts={}){
@@ -565,11 +601,13 @@
    * @param {AbortSignal} signal
    * @returns {Promise<string>}
    */
-  async function fetchMedia(url, signal){
+  async function fetchMedia(url, signal, reqOriginEpoch){
     const resp = await fetch(apiUrl(url), { ...currentFetchPolicy(), headers: buildAuthHeaders(), signal });
+    if (reqOriginEpoch !== originEpoch) throw Error("rotated");
     if (isAuthDenialResponse(resp)) { denyAccess(); throw Error("Откройте панель из бота"); }
     if (!resp.ok) throw Error("Media HTTP " + resp.status);
     const blob = await resp.blob();
+    if (reqOriginEpoch !== originEpoch) throw Error("rotated");
     if (!/^image\/(?:jpeg|png|gif|webp|avif|bmp)$/i.test(blob.type) || blob.size > 15 * 1024 * 1024) throw Error("Недопустимое изображение");
     if (!blob.size || state.authDenied || signal.aborted || ac.signal.aborted) throw Error("Empty media");
     consecutiveLiveFailures = 0;
@@ -604,18 +642,24 @@
     }
     const pending = mediaRequests.get(url);
     if (pending) return pending.promise;
+    const reqOriginEpoch = originEpoch;
+    const reqOriginSignal = originAc.signal;
     const controller = new AbortController();
-    const onGlobalAbort = () => controller.abort();
-    if (ac.signal.aborted) controller.abort();
-    else ac.signal.addEventListener("abort", onGlobalAbort, { once: true });
+    const onAbort = () => controller.abort();
+    if (ac.signal.aborted || reqOriginSignal.aborted) controller.abort();
+    else {
+      ac.signal.addEventListener("abort", onAbort, { once: true });
+      reqOriginSignal.addEventListener("abort", onAbort, { once: true });
+    }
     const timer = setTimeout(() => controller.abort(), 30000);
-    const promise = fetchMedia(url, controller.signal);
+    const promise = fetchMedia(url, controller.signal, reqOriginEpoch);
     mediaRequests.set(url, { promise, controller });
     try {
       return await promise;
     } finally {
       clearTimeout(timer);
-      ac.signal.removeEventListener("abort", onGlobalAbort);
+      ac.signal.removeEventListener("abort", onAbort);
+      reqOriginSignal.removeEventListener("abort", onAbort);
       if (mediaRequests.get(url)?.controller === controller) mediaRequests.delete(url);
     }
   }
@@ -684,8 +728,26 @@
   /** @param {string} line */
   function splitTableRow(line){
     const s = String(line || "").trim();
+    const start = s.startsWith("|") ? 1 : 0;
+    // Pre-index backtick run positions by exact length so closing-span lookup is O(1) amortized (O(n) total).
+    /** @type {Map<number, number[]>} */
+    const runsByLen = new Map();
+    for (let k = start; k < s.length; ) {
+      if (s[k] === "`") {
+        let len = 1;
+        while (k + len < s.length && s[k + len] === "`") len++;
+        let bucket = runsByLen.get(len);
+        if (!bucket) { bucket = []; runsByLen.set(len, bucket); }
+        bucket.push(k);
+        k += len;
+      } else {
+        k++;
+      }
+    }
+    /** @type {Map<number, number>} */
+    const cursorByLen = new Map();
     const cells = [];
-    let i = s.startsWith("|") ? 1 : 0;
+    let i = start;
     let cur = "";
     let endedWithDelim = false;
     while (i < s.length) {
@@ -693,18 +755,13 @@
       if (ch === "`") {
         let tickLen = 1;
         while (i + tickLen < s.length && s[i + tickLen] === "`") tickLen++;
-        let closeAt = -1;
-        for (let j = i + tickLen; j < s.length; ) {
-          if (s[j] === "`") {
-            let run = 1;
-            while (j + run < s.length && s[j + run] === "`") run++;
-            if (run === tickLen) { closeAt = j; break; }
-            j += run;
-          } else {
-            j++;
-          }
-        }
+        const positions = runsByLen.get(tickLen) || [];
+        let c = cursorByLen.get(tickLen) || 0;
+        while (c < positions.length && positions[c] <= i) c++;
+        cursorByLen.set(tickLen, c);
+        const closeAt = c < positions.length ? positions[c] : -1;
         if (closeAt !== -1) {
+          cursorByLen.set(tickLen, c + 1);
           cur += s.slice(i, i + tickLen);
           for (let k = i + tickLen; k < closeAt; k++) {
             if (s[k] === "\\" && k + 1 < closeAt && s[k + 1] === "|") {
@@ -846,7 +903,7 @@
         const cleanBody = bodyLines.join("\n");
         const cIdx = codeSink.length;
         codeSink.push(cleanBody);
-        const badge = (lang || "TEXT").toUpperCase();
+        const badge = (lang || "TEXT").slice(0, 24).toUpperCase();
         blocks.push(
           '<div class="code-card">' +
             '<div class="code-card-head"><span>' + esc(badge) + '</span>' +
@@ -1978,10 +2035,11 @@
     if (canCallLiveApi()) {
       refreshInFlight = true;
       lastPollAt = Date.now();
+      const refreshOriginEpoch = originEpoch;
       try {
         const writesAtStart=settingsVersion;
         const nextData = await apiFetch("/api/state");
-        if (state.authDenied || ac.signal.aborted) return;
+        if (refreshOriginEpoch !== originEpoch || state.authDenied || ac.signal.aborted) return;
         disconnected=false;
         if(writesAtStart!==settingsVersion && state.data)nextData.settings=state.data.settings;
         const hadBaseline = Object.keys(state.seen).length > 0;
@@ -2063,6 +2121,7 @@
         if (!silent) showToast("Обновлено");
         return;
       } catch{
+        if (refreshOriginEpoch !== originEpoch) return;
         disconnected=true;
         updateConnection();
         if (!silent && !ac.signal.aborted) showToast("Обновить не удалось");
@@ -2168,6 +2227,7 @@
       let rotatedOrigin = false;
       let connectedAt = 0;
       let receivedChunk = false;
+      const attemptOriginEpoch = originEpoch;
       const attemptAc = new AbortController();
       sseAttemptAc = attemptAc;
       const onGlobalAbort = () => attemptAc.abort();
@@ -2189,12 +2249,13 @@
           headers: buildAuthHeaders({"Accept": "text/event-stream"}),
           signal: attemptAc.signal
         });
+        if (attemptOriginEpoch !== originEpoch) throw new Error("rotated");
         if (isAuthDenialResponse(resp)) {
           state.sseConnected = false;
           denyAccess();
           break;
         }
-        if (attemptAc.signal.aborted) break;
+        if (attemptAc.signal.aborted) throw new Error("aborted");
         if (!resp.ok || !resp.body || !resp.headers.get("content-type")?.includes("text/event-stream")) throw new Error("SSE " + resp.status);
         connectedAt = Date.now();
         const isReconnect = sseEverConnected;
@@ -2233,6 +2294,9 @@
                 const next = Panel.apiOrigin(evt.url);
                 if (!next || next === apiOrigin) continue;
                 apiOrigin = next;
+                originEpoch++;
+                try { originAc.abort(); } catch{}
+                originAc = new AbortController();
                 rotatedOrigin = true;
                 retryMs = 1500;
                 consecutiveLiveFailures = 0;
@@ -2347,6 +2411,7 @@
       bucket.push(item);
     }
 
+    const uploadOriginEpoch = originEpoch;
     const ctrl = new AbortController();
     item.controller = ctrl;
     const onGlobalAbort = () => ctrl.abort();
@@ -2365,8 +2430,10 @@
         "X-Filename": encodeURIComponent(item.name)
       });
       const resp = await fetch(apiUrl("/api/upload"), { ...currentFetchPolicy(), method: "POST", headers, body: file, signal: ctrl.signal });
+      if (uploadOriginEpoch !== originEpoch) throw Error("Смена адреса. Повторите загрузку");
       if (isAuthDenialResponse(resp)) { denyAccess(); throw Error("Откройте панель из бота"); }
       const data = await resp.json().catch(() => null);
+      if (uploadOriginEpoch !== originEpoch) throw Error("Смена адреса. Повторите загрузку");
       if (state.authDenied) throw Error("Откройте панель из бота");
       if (!resp.ok || !Panel.record(data) || !data.ok || typeof data.id !== "string" || !data.id) {
         throw Error("Не удалось загрузить файл");
@@ -2384,7 +2451,7 @@
       if (state.authDenied || ac.signal.aborted) return;
       const liveBucket = getAttachmentsFor(originKey);
       if (!liveBucket.includes(item)) return;
-      if (navigator.onLine) {
+      if (uploadOriginEpoch === originEpoch && navigator.onLine) {
         consecutiveLiveFailures++;
         if (consecutiveLiveFailures >= 3) {
           disconnected = true;
