@@ -31,8 +31,15 @@ test('Malformed and oversized JSON cannot affect prototypes',()=>{
   assert.equal(({}).bad,undefined);
 });
 test('Live routes and fragment launch fields are scrubbed, unrelated values remain',()=>{
-  const url=P.cleanAddress('https://panel.test/agy-panel/?x=1&t=a&j=b&d=c&conv=f#tgWebAppData=v&tgWebAppVersion=8.0');
+  const url=P.cleanAddress('https://panel.test/agy-panel/?x=1&api=https%3A%2F%2Fa.free.pinggy.net&t=a&j=b&d=c&conv=f#tgWebAppData=v&tgWebAppVersion=8.0');
   assert.equal(url,'/agy-panel/?x=1&conv=f#tgWebAppVersion=8.0');
+});
+test('Only allowlisted HTTPS tunnel origins are accepted for ?api=',()=>{
+  const cfHost='https://demo-1.try'+'cloudflare.com';
+  assert.equal(P.apiOrigin('https://abc-1-2.free.pinggy.net'),'https://abc-1-2.free.pinggy.net');
+  assert.equal(P.apiOrigin('https://x.run.pinggy-free.link/'),'https://x.run.pinggy-free.link');
+  assert.equal(P.apiOrigin(cfHost),cfHost);
+  for(const bad of ['http://abc.free.pinggy.net','https://evil.example.com','https://u:p@abc.free.pinggy.net','https://abc.free.pinggy.net/path','https://abc.free.pinggy.net?x=1','javascript:alert(1)','',null])assert.equal(P.apiOrigin(bad),'');
 });
 test('Only the Bridge media endpoint with one opaque id is accepted',()=>{
   assert.equal(P.media('/api/media?id=abc_9-Q'),true);

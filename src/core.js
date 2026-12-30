@@ -83,12 +83,27 @@ const Panel = (() => {
   function media(url) {
     return typeof url==='string' && /^\/api\/media\?id=[\w-]{1,256}$/.test(url);
   }
+  function apiOrigin(raw) {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 200 || /[\u0000-\u001f\s]/.test(trimmed)) return '';
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol !== 'https:' || u.username || u.password || u.port || u.search || u.hash) return '';
+      if (u.pathname && u.pathname !== '/') return '';
+      const host = u.hostname.toLowerCase();
+      if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:trycloudflare\.com|free\.pinggy\.net|free\.pinggy\.link|pinggy-free\.link)$/.test(host)) {
+        return u.origin;
+      }
+      return '';
+    } catch { return ''; }
+  }
   function cleanAddress(url) {
     const u = new URL(url);
     const fragment = new URLSearchParams(u.hash.slice(1));
     for (const params of [u.searchParams,fragment]) {
       for (const k of Array.from(params.keys())) {
-        if (/^(?:d|j|t|tgWebAppData|token|initData|localToken|access_token|api_key|secret|auth|hash|signature)$/i.test(k)) params.delete(k);
+        if (/^(?:api|d|j|t|tgWebAppData|token|initData|localToken|access_token|api_key|secret|auth|hash|signature)$/i.test(k)) params.delete(k);
       }
     }
     u.hash=fragment.toString();
@@ -119,6 +134,6 @@ const Panel = (() => {
     return {version:data.version,machine:data.machine,conversations,projects,
       settings:record(data.settings)?data.settings:{},work_status:record(data.work_status)?data.work_status:null};
   }
-  return {normalize,patch,appearance,encode,decode,theme,hash,status,priority,matches,media,cleanAddress,safeLink,command,payload,record};
+  return {normalize,patch,appearance,encode,decode,theme,hash,status,priority,matches,media,apiOrigin,cleanAddress,safeLink,command,payload,record};
 })();
 module.exports=Panel;

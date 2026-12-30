@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-LjIqCOub/iY6mKBiJXGxe9s50X5iUkiJV22B+rFsPMY=' https://telegram.org/js/telegram-web-app.js; connect-src 'self'; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qD++bv8dCEE2eLMrjZqwHRi51hE51RnStNF63MpHmIM=' https://telegram.org/js/telegram-web-app.js; connect-src 'self' https://*.trycloudflare.com https://*.free.pinggy.net https://*.pinggy-free.link; style-src 'unsafe-inline'; img-src blob: data:; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="dark light">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23161616'/%3E%3Cg fill='none' stroke='%23F0F0F0' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='4.5' width='6' height='6' rx='1.2'/%3E%3Crect x='13.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3Crect x='4.5' y='13.5' width='6' height='6' rx='1.2'/%3E%3C/g%3E%3C/svg%3E">
@@ -329,6 +329,8 @@ a:hover{text-decoration-color:var(--fg)}
   background:transparent;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:13px;
 }
 .attach-remove:hover,.attach-remove:active{background:var(--elevated);color:var(--fg)}
+.attach-btn-wrap{position:relative;overflow:hidden}
+.file-input-overlay{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px;margin:0;padding:0}
 .composer-pill.drop-active{border-color:var(--fg);background:var(--card)}
 
 .code-card{
@@ -940,16 +942,16 @@ svg{flex:none}
     <div class="composer-pill" id="composer-pill">
       <div class="attach-strip h-scroll hidden" id="attach-strip" aria-label="Прикреплённые файлы"></div>
       <textarea class="chat-input" id="chat-input" rows="1" placeholder="Написать задачу Antigravity…" aria-label="Сообщение"></textarea>
-      <input type="file" id="file-input" multiple hidden tabindex="-1">
       <div class="composer-bar">
         <div class="composer-left">
           <button type="button" class="dest-pill" id="compose-dest-pill"><span>Проект: Авто</span></button>
           <button type="button" class="dest-clear hidden" id="compose-dest-clear" title="Сбросить на новый чат" aria-label="Новый чат">✕</button>
         </div>
         <div class="composer-right">
-          <button type="button" class="comp-btn" id="btn-attach" title="Прикрепить файл" aria-label="Прикрепить файл">
-            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
-          </button>
+          <label class="comp-btn attach-btn-wrap" id="btn-attach" title="Прикрепить файл" aria-label="Прикрепить файл">
+            <input type="file" id="file-input" class="file-input-overlay" multiple aria-label="Прикрепить файл">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>
+          </label>
           <button type="button" class="comp-btn" id="btn-mic" title="Голосовой ввод" aria-label="Голосовой ввод">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>
           </button>
@@ -1356,12 +1358,27 @@ const Panel = (() => {
   function media(url) {
     return typeof url==='string' && /^\/api\/media\?id=[\w-]{1,256}$/.test(url);
   }
+  function apiOrigin(raw) {
+    if (typeof raw !== 'string') return '';
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.length > 200 || /[\u0000-\u001f\s]/.test(trimmed)) return '';
+    try {
+      const u = new URL(trimmed);
+      if (u.protocol !== 'https:' || u.username || u.password || u.port || u.search || u.hash) return '';
+      if (u.pathname && u.pathname !== '/') return '';
+      const host = u.hostname.toLowerCase();
+      if (/^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:trycloudflare\.com|free\.pinggy\.net|free\.pinggy\.link|pinggy-free\.link)$/.test(host)) {
+        return u.origin;
+      }
+      return '';
+    } catch { return ''; }
+  }
   function cleanAddress(url) {
     const u = new URL(url);
     const fragment = new URLSearchParams(u.hash.slice(1));
     for (const params of [u.searchParams,fragment]) {
       for (const k of Array.from(params.keys())) {
-        if (/^(?:d|j|t|tgWebAppData|token|initData|localToken|access_token|api_key|secret|auth|hash|signature)$/i.test(k)) params.delete(k);
+        if (/^(?:api|d|j|t|tgWebAppData|token|initData|localToken|access_token|api_key|secret|auth|hash|signature)$/i.test(k)) params.delete(k);
       }
     }
     u.hash=fragment.toString();
@@ -1392,7 +1409,7 @@ const Panel = (() => {
     return {version:data.version,machine:data.machine,conversations,projects,
       settings:record(data.settings)?data.settings:{},work_status:record(data.work_status)?data.work_status:null};
   }
-  return {normalize,patch,appearance,encode,decode,theme,hash,status,priority,matches,media,cleanAddress,safeLink,command,payload,record};
+  return {normalize,patch,appearance,encode,decode,theme,hash,status,priority,matches,media,apiOrigin,cleanAddress,safeLink,command,payload,record};
 })();
 
   const el = id => document.getElementById(id);
@@ -1480,6 +1497,7 @@ const Panel = (() => {
   const initialQuery = new URLSearchParams(location.search);
   const initialHash = new URLSearchParams(location.hash.slice(1));
   const initialConvParam = String(initialQuery.get("conv") || tg?.initDataUnsafe?.start_param || "").trim();
+  const apiOrigin = Panel.apiOrigin(initialQuery.get("api") || initialHash.get("api") || "");
   const launch = [initialQuery,initialHash].flatMap(p=>["d","j"].map(mode=>({mode,value:p.get(mode)}))).filter(x=>x.value);
   const cleanAddress = Panel.cleanAddress(location.href);
   try { history.replaceState(null,"",cleanAddress); } catch{}
@@ -1728,18 +1746,23 @@ const Panel = (() => {
     return null;
   }
 
+  function apiUrl(path){
+    return apiOrigin ? apiOrigin + path : path;
+  }
+
   function canCallLiveApi(){
-    return Boolean(state.localToken || (state.initData && boot.allowInitDataApi === true));
+    return Boolean(state.localToken || (state.initData && (boot.allowInitDataApi === true || Boolean(apiOrigin))));
   }
 
   function buildAuthHeaders(extra){
     const headers = Object.assign({}, extra || {});
     if (state.localToken) headers["X-Bridge-Token"] = state.localToken;
-    else if (boot.allowInitDataApi === true && state.initData) headers["X-Telegram-Init-Data"] = state.initData;
+    else if ((boot.allowInitDataApi === true || Boolean(apiOrigin)) && state.initData) headers["X-Telegram-Init-Data"] = state.initData;
+    if (apiOrigin) headers["X-Pinggy-No-Screen"] = "true";
     return headers;
   }
 
-  const fetchPolicy = /** @type {RequestInit} */ ({mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store"});
+  const fetchPolicy = /** @type {RequestInit} */ ({mode: apiOrigin ? "cors" : "same-origin",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store"});
   function updateConnection(){
     const denied=state.authDenied, offline=!navigator.onLine, live=canCallLiveApi();
     const message=denied?"Доступ истёк. Откройте панель из бота":offline?"Нет сети. Отправка приостановлена":
@@ -1779,7 +1802,7 @@ const Panel = (() => {
     const timer=setTimeout(stop,15000);
     ac.signal.addEventListener("abort",stop,{once:true});
     try{
-      const resp=await fetch(path,{...opts,...fetchPolicy,signal:ctrl.signal,headers:buildAuthHeaders(media?{}:{"Content-Type":"application/json"})});
+      const resp=await fetch(apiUrl(path),{...opts,...fetchPolicy,signal:ctrl.signal,headers:buildAuthHeaders(media?{}:{"Content-Type":"application/json"})});
       if(resp.status===401 || resp.status===403){denyAccess(); throw Error("denied");}
       if(!resp.ok) throw Error("http");
       const data=media?await resp.blob():await resp.json();
@@ -3081,7 +3104,7 @@ const Panel = (() => {
       let reader = null;
       try {
         streamController=new AbortController();
-        const resp = await fetch("/api/events", {
+        const resp = await fetch(apiUrl("/api/events"), {
           ...fetchPolicy,
           headers: buildAuthHeaders({"Accept": "text/event-stream"}),
           signal: streamController.signal
@@ -3200,7 +3223,7 @@ const Panel = (() => {
         "Content-Type": file.type || "application/octet-stream",
         "X-Filename": encodeURIComponent(item.name)
       });
-      const resp = await fetch("/api/upload", { ...fetchPolicy, method: "POST", headers, body: file, signal: ac.signal });
+      const resp = await fetch(apiUrl("/api/upload"), { ...fetchPolicy, method: "POST", headers, body: file, signal: ac.signal });
       if (resp.status === 401 || resp.status === 403) { denyAccess(); throw Error("Откройте панель из бота"); }
       const data = await resp.json().catch(() => null);
       if (state.authDenied) throw Error("Откройте панель из бота");
@@ -3583,14 +3606,13 @@ const Panel = (() => {
   const fileInputEl = field("file-input");
   const composerPillEl = document.getElementById("composer-pill");
   if (attachBtnEl && fileInputEl) {
-    attachBtnEl.addEventListener("click", () => {
-      if (state.authDenied) return;
+    fileInputEl.addEventListener("click", e => {
+      if (state.authDenied) { e.preventDefault(); return; }
       haptic("select");
       if (!canCallLiveApi()) {
+        e.preventDefault();
         showToast("Вложения работают в живом режиме — отправь файл прямо в чат бота");
-        return;
       }
-      fileInputEl.click();
     }, sig);
     fileInputEl.addEventListener("change", () => {
       if (fileInputEl.files && fileInputEl.files.length) handleIncomingFiles(fileInputEl.files);

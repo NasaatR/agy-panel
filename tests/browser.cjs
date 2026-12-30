@@ -18,7 +18,7 @@ function launch(){
   return chromium.launch({executablePath,headless:true,args:['--disable-dev-shm-usage','--disable-gpu']});
 }
 async function pageFor(browser,options={}){
-  const {width=390,height=844,theme='dark',live=false,data=fixture,telegram=true,query='',reducedMotion='reduce',mobile=width<600}=options;
+  const {width=390,height=844,theme='dark',live=false,initData='',data=fixture,telegram=true,query='',reducedMotion='reduce',mobile=width<600}=options;
   const page=await browser.newPage({viewport:{width,height},isMobile:mobile,hasTouch:mobile,deviceScaleFactor:1,colorScheme:theme,reducedMotion});
   page.setDefaultTimeout(3500);
   const errors=[];
@@ -32,11 +32,11 @@ async function pageFor(browser,options={}){
       Object.defineProperty(window,key,{get(){throw new DOMException('unavailable','SecurityError');}});
     }
   });
-  await page.addInitScript(({data,theme,live,telegram})=>{
+  await page.addInitScript(({data,theme,live,initData,telegram})=>{
     const hooks=new Map();
     const host=window.host={calls:[],sends:[],hits:[],haptics:[],status:200,events:[],counter:0,data,details:{},uploads:[],copy:'',fire:name=>hooks.get(name)?.(),actions:[],deniedClipboard:false};
     if(telegram)window.Telegram={WebApp:{
-      platform:'test',initData:live?crypto.randomUUID():'',themeParams:{bg_color:theme==='dark'?'#192457':'#defafc'},colorScheme:theme,
+      platform:'test',initData:initData||(live?crypto.randomUUID():''),themeParams:{bg_color:theme==='dark'?'#192457':'#defafc'},colorScheme:theme,
       ready:()=>host.calls.push('ready'),expand:()=>host.calls.push('expand'),isVersionAtLeast:()=>true,
       disableVerticalSwipes:()=>host.calls.push('lock'),setBackgroundColor:c=>host.background=c,
       setHeaderColor:c=>host.header=c,setBottomBarColor:c=>host.bottom=c,
@@ -49,15 +49,16 @@ async function pageFor(browser,options={}){
       readText:async()=>{if(host.deniedClipboard)throw Error();return host.copy;}
     }});
     window.fetch=async(path,opt={})=>{
+      const reqPath=String(path).replace(/^https:\/\/[^/]+/,'');
       const isStrBody=typeof opt.body==='string';
       const body=isStrBody?JSON.parse(opt.body):null;
-      host.hits.push({path,body,redirect:opt.redirect,mode:opt.mode,auth:!!opt.headers['X-Telegram-Init-Data']});
-      if(host.override){const r=await host.override(path,opt);if(r)return r;}
+      host.hits.push({url:String(path),path:reqPath,body,redirect:opt.redirect,mode:opt.mode,auth:!!opt.headers['X-Telegram-Init-Data'],noScreen:opt.headers['X-Pinggy-No-Screen']||''});
+      if(host.override){const r=await host.override(reqPath,opt);if(r)return r;}
       if(host.status!==200)return Response.json({error:'sensitive upstream message'},{status:host.status});
-      if(path==='/api/events')return new Response(new ReadableStream({start(c){host.events.push(c);}}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
-      if(path==='/api/state')return Response.json(host.data);
-      if(path==='/api/settings'){host.data.settings=body.patch;return Response.json({settings:body.patch});}
-      if(path==='/api/upload'){
+      if(reqPath==='/api/events')return new Response(new ReadableStream({start(c){host.events.push(c);}}),{headers:{'Content-Type':'text/event-stream; charset=utf-8'}});
+      if(reqPath==='/api/state')return Response.json(host.data);
+      if(reqPath==='/api/settings'){host.data.settings=body.patch;return Response.json({settings:body.patch});}
+      if(reqPath==='/api/upload'){
         const name=decodeURIComponent(opt.headers['X-Filename']||'file.bin');
         const ctype=opt.headers['Content-Type']||'application/octet-stream';
         const size=opt.body&&typeof opt.body.size==='number'?opt.body.size:0;
@@ -66,22 +67,22 @@ async function pageFor(browser,options={}){
         host.uploads.push({id,name,ctype,size,kind});
         return Response.json({ok:true,id,name,size,kind});
       }
-      if(path==='/api/dispatch'){host.actions.push(body);return Response.json({ok:true});}
-      if(path.startsWith('/api/conversation?id=')){
-        const params=new URLSearchParams(path.split('?')[1]||'');
+      if(reqPath==='/api/dispatch'){host.actions.push(body);return Response.json({ok:true});}
+      if(reqPath.startsWith('/api/conversation?id=')){
+        const params=new URLSearchParams(reqPath.split('?')[1]||'');
         const id=params.get('id')||'';
         const key=params.get('limit')==='all'?(id+':all'):id;
         return Response.json(host.details[key]||host.details[id]||{...host.data.conversations.find(c=>c.id===id),turns:[{role:'assistant',text:'Ответ '+id}]});
       }
-      if(path.startsWith('/api/media?id=')){
+      if(reqPath.startsWith('/api/media?id=')){
         const canvas=document.createElement('canvas');
         canvas.width=510;canvas.height=360;
-        const ctx=canvas.getContext('2d');ctx.fillStyle=path.endsWith('first')?'orangered':'royalblue';ctx.fillRect(0,0,510,360);
+        const ctx=canvas.getContext('2d');ctx.fillStyle=reqPath.endsWith('first')?'orangered':'royalblue';ctx.fillRect(0,0,510,360);
         return new Response(await new Promise(resolve=>canvas.toBlob(resolve,'image/png')));
       }
       throw Error('unexpected network request');
     };
-  },{data,theme,live,telegram});
+  },{data,theme,live,initData,telegram});
   await page.goto('https://panel.test/agy-panel/'+(query||(live?'':'?d='+packed(data))));
   await page.waitForFunction(()=>document.querySelector('#home-recent-box')?.children.length>0 || !document.querySelector('#thread-view').classList.contains('hidden') || !document.querySelector('#connection-note').classList.contains('hidden'),null,{timeout:2500}).catch(()=>{throw Error('Startup '+errors.join('; '));});
   return {page,errors};

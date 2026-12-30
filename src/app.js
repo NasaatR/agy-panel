@@ -84,6 +84,7 @@
   const initialQuery = new URLSearchParams(location.search);
   const initialHash = new URLSearchParams(location.hash.slice(1));
   const initialConvParam = String(initialQuery.get("conv") || tg?.initDataUnsafe?.start_param || "").trim();
+  const apiOrigin = Panel.apiOrigin(initialQuery.get("api") || initialHash.get("api") || "");
   const launch = [initialQuery,initialHash].flatMap(p=>["d","j"].map(mode=>({mode,value:p.get(mode)}))).filter(x=>x.value);
   const cleanAddress = Panel.cleanAddress(location.href);
   try { history.replaceState(null,"",cleanAddress); } catch{}
@@ -332,18 +333,23 @@
     return null;
   }
 
+  function apiUrl(path){
+    return apiOrigin ? apiOrigin + path : path;
+  }
+
   function canCallLiveApi(){
-    return Boolean(state.localToken || (state.initData && boot.allowInitDataApi === true));
+    return Boolean(state.localToken || (state.initData && (boot.allowInitDataApi === true || Boolean(apiOrigin))));
   }
 
   function buildAuthHeaders(extra){
     const headers = Object.assign({}, extra || {});
     if (state.localToken) headers["X-Bridge-Token"] = state.localToken;
-    else if (boot.allowInitDataApi === true && state.initData) headers["X-Telegram-Init-Data"] = state.initData;
+    else if ((boot.allowInitDataApi === true || Boolean(apiOrigin)) && state.initData) headers["X-Telegram-Init-Data"] = state.initData;
+    if (apiOrigin) headers["X-Pinggy-No-Screen"] = "true";
     return headers;
   }
 
-  const fetchPolicy = /** @type {RequestInit} */ ({mode:"same-origin",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store"});
+  const fetchPolicy = /** @type {RequestInit} */ ({mode: apiOrigin ? "cors" : "same-origin",redirect:"error",referrerPolicy:"no-referrer",cache:"no-store"});
   function updateConnection(){
     const denied=state.authDenied, offline=!navigator.onLine, live=canCallLiveApi();
     const message=denied?"Доступ истёк. Откройте панель из бота":offline?"Нет сети. Отправка приостановлена":
@@ -383,7 +389,7 @@
     const timer=setTimeout(stop,15000);
     ac.signal.addEventListener("abort",stop,{once:true});
     try{
-      const resp=await fetch(path,{...opts,...fetchPolicy,signal:ctrl.signal,headers:buildAuthHeaders(media?{}:{"Content-Type":"application/json"})});
+      const resp=await fetch(apiUrl(path),{...opts,...fetchPolicy,signal:ctrl.signal,headers:buildAuthHeaders(media?{}:{"Content-Type":"application/json"})});
       if(resp.status===401 || resp.status===403){denyAccess(); throw Error("denied");}
       if(!resp.ok) throw Error("http");
       const data=media?await resp.blob():await resp.json();
@@ -1685,7 +1691,7 @@
       let reader = null;
       try {
         streamController=new AbortController();
-        const resp = await fetch("/api/events", {
+        const resp = await fetch(apiUrl("/api/events"), {
           ...fetchPolicy,
           headers: buildAuthHeaders({"Accept": "text/event-stream"}),
           signal: streamController.signal
@@ -1804,7 +1810,7 @@
         "Content-Type": file.type || "application/octet-stream",
         "X-Filename": encodeURIComponent(item.name)
       });
-      const resp = await fetch("/api/upload", { ...fetchPolicy, method: "POST", headers, body: file, signal: ac.signal });
+      const resp = await fetch(apiUrl("/api/upload"), { ...fetchPolicy, method: "POST", headers, body: file, signal: ac.signal });
       if (resp.status === 401 || resp.status === 403) { denyAccess(); throw Error("Откройте панель из бота"); }
       const data = await resp.json().catch(() => null);
       if (state.authDenied) throw Error("Откройте панель из бота");
@@ -2187,14 +2193,13 @@
   const fileInputEl = field("file-input");
   const composerPillEl = document.getElementById("composer-pill");
   if (attachBtnEl && fileInputEl) {
-    attachBtnEl.addEventListener("click", () => {
-      if (state.authDenied) return;
+    fileInputEl.addEventListener("click", e => {
+      if (state.authDenied) { e.preventDefault(); return; }
       haptic("select");
       if (!canCallLiveApi()) {
+        e.preventDefault();
         showToast("Вложения работают в живом режиме — отправь файл прямо в чат бота");
-        return;
       }
-      fileInputEl.click();
     }, sig);
     fileInputEl.addEventListener("change", () => {
       if (fileInputEl.files && fileInputEl.files.length) handleIncomingFiles(fileInputEl.files);

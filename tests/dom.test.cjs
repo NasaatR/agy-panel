@@ -376,3 +376,11 @@ scenario('File input upload and clipboard image paste attach, render chips, and 
   await p.waitForSelector('#attach-strip.hidden',{state:'attached'});
   assert.deepEqual((await state(p)).actions[0],{action:'triage',prompt:'',attachments:['up2']});
 });
+scenario('Static Pages shell connects live over CORS when given allowlisted ?api= tunnel',{live:false,initData:'signed-init-data',query:'?api='+encodeURIComponent('https://demo-1.free.pinggy.net')},async p=>{
+  assert.equal(p.url(),'https://panel.test/agy-panel/');
+  const hits=(await state(p)).hits;
+  assert.ok(hits.some(h=>h.url==='https://demo-1.free.pinggy.net/api/state'&&h.mode==='cors'&&h.auth&&h.noScreen==='true'));
+  await p.setInputFiles('#file-input',{name:'phone.png',mimeType:'image/png',buffer:Buffer.from([137,80,78,71])});
+  await p.waitForSelector('#attach-strip .attach-chip:not(.uploading)');
+  assert.equal((await state(p)).uploads[0].name,'phone.png');
+});
